@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin } from "lucide-react";
+import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin, Loader as Loader2, CircleAlert as AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,8 @@ import {
 import { EmptyState } from "@/components/empty-state";
 import { CepInput } from "@/components/cep-input";
 import { useStore, type Cliente } from "@/lib/store";
-import { maskDocumento, maskTelefone, validarDocumento } from "@/lib/documento";
+import { maskDocumento, maskTelefone, somenteDigitos, validarDocumento } from "@/lib/documento";
+import { buscarCnpj, maskCep } from "@/lib/cep";
 
 export const Route = createFileRoute("/clientes")({
   head: () => ({
@@ -73,6 +74,36 @@ function ClientesPage() {
   const [form, setForm] = useState(vazio);
   const [toDelete, setToDelete] = useState<Cliente | null>(null);
   const numeroRef = useRef<HTMLInputElement | null>(null);
+  const [buscandoCnpj, setBuscandoCnpj] = useState(false);
+  const [erroCnpj, setErroCnpj] = useState<string | null>(null);
+
+  const consultarCnpj = async (valor: string) => {
+    const d = somenteDigitos(valor);
+    if (d.length !== 14) return;
+    setBuscandoCnpj(true);
+    setErroCnpj(null);
+    const resultado = await buscarCnpj(valor);
+    setBuscandoCnpj(false);
+    if (!resultado) {
+      setErroCnpj("CNPJ não encontrado.");
+      return;
+    }
+    const cepFormatado = maskCep(resultado.cep);
+    setForm((f) => ({
+      ...f,
+      nome: f.nome || resultado.razao_social,
+      email: f.email || resultado.email,
+      telefone: f.telefone || resultado.telefone,
+      cep: cepFormatado,
+      logradouro: resultado.logradouro,
+      number: resultado.numero,
+      complement: resultado.complemento,
+      neighborhood: resultado.bairro,
+      city: resultado.cidade,
+      state: resultado.uf,
+    }));
+    toast.success("Dados do CNPJ preenchidos automaticamente.");
+  };
 
   const abrirNovo = () => {
     setEditing(null);
@@ -214,14 +245,35 @@ function ClientesPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="cnpj">CNPJ / CPF</Label>
-                <Input
-                  id="cnpj"
-                  value={form.cnpj}
-                  onChange={(e) => setForm({ ...form, cnpj: maskDocumento(e.target.value) })}
-                  inputMode="numeric"
-                  maxLength={18}
-                  placeholder="00.000.000/0001-00"
-                />
+                <div className="relative">
+                  <Input
+                    id="cnpj"
+                    value={form.cnpj}
+                    onChange={(e) => {
+                      const v = maskDocumento(e.target.value);
+                      setForm({ ...form, cnpj: v });
+                      setErroCnpj(null);
+                    }}
+                    onBlur={(e) => {
+                      const d = somenteDigitos(e.target.value);
+                      if (d.length === 14) consultarCnpj(e.target.value);
+                    }}
+                    inputMode="numeric"
+                    maxLength={18}
+                    placeholder="00.000.000/0001-00"
+                    aria-invalid={erroCnpj ? true : undefined}
+                    className={buscandoCnpj ? "pr-10" : undefined}
+                  />
+                  {buscandoCnpj && (
+                    <Loader2 className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                  )}
+                </div>
+                {erroCnpj && (
+                  <p className="flex items-center gap-1.5 text-xs text-destructive">
+                    <AlertCircle className="size-3.5 shrink-0" />
+                    {erroCnpj}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="ie">Inscrição Estadual (IE)</Label>

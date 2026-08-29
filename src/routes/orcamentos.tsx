@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileText, Plus, Trash2, Eye, Pencil, X } from "lucide-react";
+import { FileText, Plus, Trash2, Eye, Pencil, X, Percent, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { ProdutoImagem } from "@/components/produto-imagem";
+import { SearchSelect } from "@/components/search-select";
 import {
   brl,
   formatDate,
@@ -83,9 +84,11 @@ function OrcamentosPage() {
   const [validade, setValidade] = useState(emDias(15));
   const [linhas, setLinhas] = useState<OrcamentoItem[]>([]);
   const [observacoes, setObservacoes] = useState("");
+  const [desconto, setDesconto] = useState(0);
+  const [impostos, setImpostos] = useState(0);
   const [toDelete, setToDelete] = useState<Orcamento | null>(null);
 
-  const total = useMemo(
+  const subtotal = useMemo(
     () =>
       linhas.reduce((s, l) => {
         const item = itens.find((i) => i.id === l.itemId);
@@ -93,6 +96,17 @@ function OrcamentosPage() {
       }, 0),
     [linhas, itens],
   );
+
+  const valorDesconto = useMemo(
+    () => subtotal * (desconto / 100),
+    [subtotal, desconto],
+  );
+  const baseImpostos = subtotal - valorDesconto;
+  const valorImpostos = useMemo(
+    () => baseImpostos * (impostos / 100),
+    [baseImpostos, impostos],
+  );
+  const total = baseImpostos + valorImpostos;
 
   const abrirNovo = () => {
     if (clientes.length === 0) {
@@ -105,6 +119,8 @@ function OrcamentosPage() {
     setValidade(emDias(15));
     setLinhas([]);
     setObservacoes("");
+    setDesconto(0);
+    setImpostos(0);
     setOpen(true);
   };
 
@@ -115,6 +131,8 @@ function OrcamentosPage() {
     setValidade(o.validade);
     setLinhas(o.itens);
     setObservacoes(o.observacoes);
+    setDesconto(0);
+    setImpostos(0);
     setOpen(true);
   };
 
@@ -272,18 +290,17 @@ function OrcamentosPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2 sm:col-span-1">
                 <Label>Cliente</Label>
-                <Select value={clienteId} onValueChange={setClienteId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clientes.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchSelect
+                  options={clientes.map((c) => ({
+                    value: c.id,
+                    label: c.nome,
+                    sublabel: [c.cnpj, c.email].filter(Boolean).join(" • "),
+                  }))}
+                  value={clienteId}
+                  onChange={setClienteId}
+                  placeholder="Selecionar cliente..."
+                  emptyMessage="Nenhum cliente encontrado"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="data">Data</Label>
@@ -308,24 +325,25 @@ function OrcamentosPage() {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Label>Itens do orçamento</Label>
-                <Select value="" onValueChange={addLinha}>
-                  <SelectTrigger className="w-[220px]">
-                    <SelectValue placeholder="Adicionar item..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {itens.length === 0 ? (
-                      <SelectItem value="__none" disabled>
-                        Nenhum item cadastrado
-                      </SelectItem>
-                    ) : (
-                      itens.map((i) => (
-                        <SelectItem key={i.id} value={i.id}>
-                          {i.nome} — {brl(i.preco)}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+                <div className="w-[260px]">
+                  <SearchSelect
+                    options={itens.map((i) => ({
+                      value: i.id,
+                      label: i.nome,
+                      sublabel: `${brl(i.preco)}${i.ncm ? " • NCM " + i.ncm : ""}`,
+                    }))}
+                    value=""
+                    onChange={(v) => {
+                      if (v && !linhas.some((l) => l.itemId === v)) {
+                        setLinhas([...linhas, { itemId: v, quantidade: 1 }]);
+                      } else if (v) {
+                        toast.info("Este item já está no orçamento.");
+                      }
+                    }}
+                    placeholder="Adicionar item..."
+                    emptyMessage={itens.length === 0 ? "Nenhum item cadastrado" : "Nenhum resultado"}
+                  />
+                </div>
               </div>
 
               {linhas.length === 0 ? (
@@ -380,9 +398,61 @@ function OrcamentosPage() {
                 </ul>
               )}
 
-              <div className="flex items-center justify-end gap-3 rounded-lg bg-accent px-4 py-3">
-                <span className="text-sm font-medium text-accent-foreground">Total geral</span>
-                <span className="text-lg font-bold text-accent-foreground">{brl(total)}</span>
+              <div className="space-y-4 rounded-lg bg-accent px-4 py-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Subtotal</span>
+                  <span className="text-sm font-medium">{brl(subtotal)}</span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="desconto" className="shrink-0 text-sm text-muted-foreground">Desconto</Label>
+                    <div className="relative flex-1">
+                      <Input
+                        id="desconto"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={desconto}
+                        onChange={(e) => setDesconto(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                        className="pr-8"
+                      />
+                      <Percent className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="impostos" className="shrink-0 text-sm text-muted-foreground">Impostos</Label>
+                    <div className="relative flex-1">
+                      <Input
+                        id="impostos"
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={impostos}
+                        onChange={(e) => setImpostos(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                        className="pr-8"
+                      />
+                      <Percent className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    </div>
+                  </div>
+                </div>
+                {valorDesconto > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Valor do desconto</span>
+                    <span className="text-destructive">− {brl(valorDesconto)}</span>
+                  </div>
+                )}
+                {valorImpostos > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Valor dos impostos</span>
+                    <span className="text-muted-foreground">+ {brl(valorImpostos)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-end border-t border-border pt-3">
+                  <div className="flex w-full max-w-xs items-center justify-between">
+                    <span className="text-sm font-medium text-accent-foreground">Total geral</span>
+                    <span className="text-lg font-bold text-accent-foreground">{brl(total)}</span>
+                  </div>
+                </div>
               </div>
             </div>
 

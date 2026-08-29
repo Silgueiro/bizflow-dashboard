@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Printer, FileText } from "lucide-react";
+import { ArrowLeft, Printer, FileText, MessageCircle, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/empty-state";
 import { ProdutoImagem } from "@/components/produto-imagem";
 import { brl, formatDate, useStore } from "@/lib/store";
+import { somenteDigitos } from "@/lib/documento";
 
 export const Route = createFileRoute("/orcamento/$id")({
   head: () => ({
@@ -58,6 +59,16 @@ function DocumentoOrcamento() {
     .filter((l) => l.item);
   const total = linhas.reduce((s, l) => s + l.item!.preco * l.quantidade, 0);
 
+  const enviarWhatsApp = () => {
+    const tel = cliente?.telefone ? somenteDigitos(cliente.telefone) : "";
+    const linhasMsg = linhas.map(
+      (l) => `• ${l.quantidade}x ${l.item!.nome} — ${brl(l.item!.preco * l.quantidade)}`,
+    );
+    const msg = `Olá ${cliente?.nome ?? ""}! Segue o orçamento #${orcamento.numero}:\n\n${linhasMsg.join("\n")}\n\n*Total: ${brl(total)}*\nValidade: ${formatDate(orcamento.validade)}\n\nAguardamos seu retorno.`;
+    const url = `https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+  };
+
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -66,9 +77,14 @@ function DocumentoOrcamento() {
             <ArrowLeft className="size-4" /> Voltar
           </Link>
         </Button>
-        <Button onClick={() => window.print()}>
-          <Printer className="size-4" /> Imprimir / Salvar PDF
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={enviarWhatsApp}>
+            <MessageCircle className="size-4" /> Enviar via WhatsApp
+          </Button>
+          <Button onClick={() => window.print()}>
+            <Printer className="size-4" /> Imprimir / Salvar PDF
+          </Button>
+        </div>
       </div>
 
       <article className="print-area rounded-xl border border-border bg-card p-6 shadow-sm md:p-10">

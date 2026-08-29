@@ -34,3 +34,42 @@ export async function buscarCep(cep: string): Promise<ViaCepResult | null> {
     return null;
   }
 }
+
+export type CnpjResult = {
+  razao_social: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  email: string;
+  telefone: string;
+};
+
+/** Busca dados de empresa por CNPJ na BrasilAPI. Retorna null se não encontrar. */
+export async function buscarCnpj(cnpj: string): Promise<CnpjResult | null> {
+  const d = somenteDigitos(cnpj);
+  if (d.length !== 14) return null;
+
+  try {
+    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${d}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      razao_social: data.razao_social ?? "",
+      cep: data.cep ?? "",
+      logradouro: data.logradouro ?? "",
+      numero: data.numero ?? "",
+      complemento: data.complemento ?? "",
+      bairro: data.bairro ?? "",
+      cidade: data.municipio ?? "",
+      uf: data.uf ?? "",
+      email: data.email ?? "",
+      telefone: data.telefone_telefone ?? data.telefone ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
