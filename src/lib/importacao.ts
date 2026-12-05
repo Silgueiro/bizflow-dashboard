@@ -1,6 +1,6 @@
 type SheetJs = {
   read: (data: ArrayBuffer, options: object) => { SheetNames: string[]; Sheets: Record<string, unknown> };
-  utils: { sheet_to_json: (sheet: unknown, options: object) => unknown[][]; aoa_to_sheet: (rows: unknown[][]) => unknown; book_new: () => unknown; book_append_sheet: (book: unknown, sheet: unknown, name: string) => void; writeFile: (book: unknown, filename: string) => void };
+  utils: { sheet_to_json: (sheet: unknown, options: object) => unknown[][]; decode_range?: (range: string) => { s: { r: number; c: number }; e: { r: number; c: number } }; encode_cell?: (cell: { r: number; c: number }) => string; aoa_to_sheet: (rows: unknown[][]) => unknown; book_new: () => unknown; book_append_sheet: (book: unknown, sheet: unknown, name: string) => void; writeFile: (book: unknown, filename: string) => void };
 };
 type PdfItem = { str?: string; transform?: number[] };
 type PdfPage = { getTextContent: () => Promise<{ items: PdfItem[] }>; getViewport: (args: { scale: number }) => { width: number; height: number }; render: (args: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> } };
@@ -8,7 +8,7 @@ type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (args: o
 type OcrWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<void> };
 type Tesseract = { createWorker: (lang: string) => Promise<OcrWorker> };
 declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract } }
-export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };
+export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };\nexport type ImportedContact = { organizationName: string; contactName: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequentlyQuotes: boolean; notes: string };
 type ParsedLine = Omit<ImportedRequestLine, "id" | "produtoId">;
 
 function loadScript(src: string, test: () => boolean) {
@@ -173,4 +173,56 @@ export async function downloadRequestSpreadsheet(rows: ImportedRequestLine[]) {
   const book = window.XLSX!.utils.book_new();
   window.XLSX!.utils.book_append_sheet(book, window.XLSX!.utils.aoa_to_sheet(data), "Itens importados");
   window.XLSX!.utils.writeFile(book, "itens-importados.xlsx");
+}
+
+
+export async function readContactsFile(file: File): Promise<ImportedContact[]> {
+  const ext = file.name.toLowerCase().split(".").pop();
+  if (ext !== "xlsx" && ext !== "xls" && ext !== "csv") {
+    throw new Error("Para importar contatos, envie uma planilha Excel ou CSV.");
+  }
+  await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", () => !!window.XLSX);
+  const workbook = window.XLSX!.read(await file.arrayBuffer(), { type: "array", cellStyles: true });
+  const sheetName = workbook.SheetNames.find((name) => /SESI|SENAI/i.test(name)) ?? workbook.SheetNames[0];
+  const sheet = workbook.Sheets[sheetName] as Record<string, unknown>;
+  const matrix = window.XLSX!.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  const clean = (v: unknown) => String(v ?? "").replace(/\u00a0/g, " ").trim();
+  const first = (matrix[0] ?? []).map(clean);
+  const headerIndex = matrix.findIndex((row) => row.some((v) => /empresa|institui[cç][aã]o|organiza[cç][aã]o|escola|nome/i.test(clean(v))) && row.some((v) => /email|e-mail|telefone|celular|contato/i.test(clean(v))));
+  const results: ImportedContact[] = [];
+  if (headerIndex >= 0) {
+    const headers = matrix[headerIndex].map((v) => clean(v).toLocaleLowerCase("pt-BR"));
+    const find = (patterns: RegExp[]) => headers.findIndex((h) => patterns.some((p) => p.test(h)));
+    const org = find([/empresa|institui|organiza|escola|cliente|nome da empresa/]);
+    const person = find([/contato|responsavel|comprador|nome da pessoa/]);
+    const email = find([/e-?mail/]);
+    const phone = find([/telefone|celular|whats|fone/]);
+    const address = find([/endere/]);
+    const city = find([/cidade|munic/]);
+    const state = find([/^uf$|estado/]);
+    const segment = find([/segmento|institui[cç][aã]o tipo/]);
+    for (const row of matrix.slice(headerIndex + 1)) {
+      const organizationName = clean(row[org >= 0 ? org : 0]);
+      if (!organizationName) continue;
+      results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]), frequentlyQuotes: false, notes: "Importado de planilha" });
+    }
+  } else {
+    // Formato da lista SESI: quatro linhas por unidade (nome, cidade, endereço e telefone).
+    for (let i = 0; i < matrix.length; i++) {
+      const organizationName = clean(matrix[i]?.[0]);
+      if (!/^(Escola SESI|SESI|SENAI)/i.test(organizationName)) continue;
+      const city = clean(matrix[i + 1]?.[0]);
+      const address = clean(matrix[i + 2]?.[0]);
+      const phone = clean(matrix[i + 3]?.[0]).replace(/^Tel:\s*/i, "");
+      const cellAddress = window.XLSX!.utils.encode_cell?.({ r: i, c: 0 });
+      const cell = cellAddress ? sheet[cellAddress] as { s?: { fill?: { fgColor?: { rgb?: string; theme?: number } } } } : undefined;
+      const color = cell?.s?.fill?.fgColor;
+      const colorText = String(color?.rgb ?? "").toUpperCase();
+      const frequentlyQuotes = color?.theme === 9 || /00B050|70AD47|92D050|A9D08E|C6E0B4/.test(colorText);
+      results.push({ organizationName, contactName: "", email: "", phone, address, city, state: "SP", segment: sheetName.toUpperCase(), frequentlyQuotes, notes: "Importado de planilha" });
+      i += 3;
+    }
+  }
+  if (!results.length) throw new Error("Não encontrei contatos. Use uma tabela com colunas de nome, e-mail e telefone.");
+  return results;
 }
