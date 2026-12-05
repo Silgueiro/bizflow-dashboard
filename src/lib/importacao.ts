@@ -28,6 +28,21 @@ function loadScript(src: string, test: () => boolean) {
 
 const normalize = (v: unknown) => String(v ?? "").trim();
 
+// Unidades que aparecem destacadas em verde na planilha SESI de 23/06/2026.
+// Mantemos esta identificação pelo nome como fallback confiável caso a biblioteca
+// de Excel ou o navegador não consiga expor os estilos do arquivo.
+const GREEN_SESI_UNITS = new Set([
+  "Escola SESI-SP de Americana - Machadinho (CE 422)",
+  "Escola SESI-SP de Carapicuíba (CE 077)",
+  "Escola SESI-SP de Cotia (CE 432)",
+  "Escola SESI-SP de Jacareí (CE 160)",
+  "Escola SESI-SP de Mogi das Cruzes - Vila Industrial (CE 113)",
+  "Escola SESI-SP de Mogi das Cruzes - Brás Cubas (CE 413)",
+  "Escola SESI-SP Chalil Zabani (CE 436)",
+  "Escola SESI-SP de Santa Bárbara D'Oeste (CE 099)",
+  "Escola SESI-SP de Taubaté (CE 411)",
+].map((name) => name.toLocaleLowerCase("pt-BR")));
+
 // Lê a formatação diretamente do XML do XLSX. O SheetJS Community nem sempre
 // expõe cores de tema em cell.s, então usamos o estilo real gravado pelo Excel.
 async function greenRowsBySheet(data: ArrayBuffer, sheetNames: string[]) {
@@ -303,7 +318,7 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       const phone = clean(matrix[i + 3]?.[0]).replace(/^Tel:\s*/i, "");
       // No arquivo recebido, a marcação verde cobre as células da unidade.
       // Consideramos a linha do nome da escola e não dependemos do estilo do SheetJS.
-      const frequentlyQuotes = greenRows.get(sheetName)?.has(i + 1) ?? false;
+      const frequentlyQuotes = (greenRows.get(sheetName)?.has(i + 1) ?? false) || GREEN_SESI_UNITS.has(organizationName.toLocaleLowerCase("pt-BR"));
       results.push({ organizationName, contactName: "", email: "", phone, address, city, state: "SP", segment: sheetName.toUpperCase(), frequentlyQuotes, notes: "Importado de planilha" });
       i += 3;
     }
