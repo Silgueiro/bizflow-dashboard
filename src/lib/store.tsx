@@ -39,6 +39,7 @@ export type Item = {
 export type OrcamentoItem = {
   itemId: string;
   quantidade: number;
+  precoUnitario?: number;
 };
 
 export type StatusOrcamento = "Pendente" | "Aprovado" | "Recusado";
