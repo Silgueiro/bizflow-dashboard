@@ -201,7 +201,7 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       const headers = matrix[headerIndex].map((v) => clean(v).toLocaleLowerCase("pt-BR"));
       const find = (patterns: RegExp[]) => headers.findIndex((h) => patterns.some((p) => p.test(h)));
       const org = find([/empresa|institui|organiza|escola|cliente|nome da empresa/]);
-      const person = find([/contato|responsavel|comprador|nome da pessoa/]);
+      const person = find([/contato|respons[aá]vel|comprador|nome da pessoa/]);
       const email = find([/e-?mail/]);
       const phone = find([/telefone|celular|whats|fone/]);
       const address = find([/endere/]);
