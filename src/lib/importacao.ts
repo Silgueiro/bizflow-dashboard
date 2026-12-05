@@ -8,7 +8,8 @@ type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (args: o
 type OcrWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<void> };
 type Tesseract = { createWorker: (lang: string) => Promise<OcrWorker> };
 declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract } }
-export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };\nexport type ImportedContact = { organizationName: string; contactName: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequentlyQuotes: boolean; notes: string };
+export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };
+export type ImportedContact = { organizationName: string; contactName: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequentlyQuotes: boolean; notes: string };
 type ParsedLine = Omit<ImportedRequestLine, "id" | "produtoId">;
 
 function loadScript(src: string, test: () => boolean) {
