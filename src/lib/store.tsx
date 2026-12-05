@@ -175,7 +175,7 @@ const mapQuote = (r: QuoteRow): Orcamento => ({
   clienteId: r.client_id ?? "",
   data: r.data ?? "",
   validade: r.valid_until ?? "",
-  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity, precoUnitario: qi.unit_price == null ? undefined : Number(qi.unit_price) })),
+  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity, precoUnitario: qi.unit_price == null || Number(qi.unit_price) <= 0 ? undefined : Number(qi.unit_price) })),
   observacoes: r.notes ?? "",
   status: (r.status as StatusOrcamento) ?? "Pendente",
 });
@@ -338,7 +338,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { data: productRows, error: productError } = await supabase.from("products").select("id, price").in("id", o.itens.map((oi: OrcamentoItem) => oi.itemId));
     if (productError) throw productError;
     const priceById = new Map((productRows ?? []).map((p) => [p.id, Number(p.price) || 0]));
-    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => sum + (priceById.get(oi.itemId) ?? 0) * oi.quantidade, 0);
+    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => sum + (oi.precoUnitario != null && oi.precoUnitario > 0 ? oi.precoUnitario : priceById.get(oi.itemId) ?? 0) * oi.quantidade, 0);
 
     const quoteRow = {
       client_id: o.clienteId || null,
