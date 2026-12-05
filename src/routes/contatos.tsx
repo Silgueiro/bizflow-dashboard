@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin, Search, Upload, Download, MessageCircle, Star, Building2 } from "lucide-react";
+import { Users, Plus, Pencil, Trash2, Mail, Phone, MapPin, Search, Upload, Download, MessageCircle, Star } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { useStore, type Contato } from "@/lib/store";
-import { readContactsFile, type ImportedContact } from "@/lib/importacao";
-import { downloadContactsSpreadsheet } from "@/lib/importacao";
+import { readContactsFile, downloadContactsSpreadsheet } from "@/lib/importacao";
 
 export const Route = createFileRoute("/contatos")({
   head: () => ({ meta: [{ title: "Contatos comerciais — OrçaFácil" }, { name: "description", content: "Organize contatos comerciais, marque quem costuma enviar cotações e abra Gmail ou WhatsApp rapidamente." }] }),
