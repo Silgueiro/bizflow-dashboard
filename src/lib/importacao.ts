@@ -208,10 +208,11 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       const city = find([/cidade|munic/]);
       const state = find([/^uf$|estado/]);
       const segment = find([/segmento|institui[cç][aã]o tipo/]);
+      const frequent = find([/costuma enviar|cota[cç][oõ]es recorrentes|frequente/]);
       for (const row of matrix.slice(headerIndex + 1)) {
         const organizationName = clean(row[org >= 0 ? org : 0]);
         if (!organizationName) continue;
-        results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]) || sheetName.toUpperCase(), frequentlyQuotes: false, notes: "Importado de planilha" });
+        results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]) || sheetName.toUpperCase(), frequentlyQuotes: /^(sim|s|true|1|x|yes)$/i.test(clean(row[frequent])), notes: "Importado de planilha" });
       }
       continue;
     }
