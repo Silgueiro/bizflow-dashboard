@@ -187,7 +187,6 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
   const sheet = workbook.Sheets[sheetName] as Record<string, unknown>;
   const matrix = window.XLSX!.utils.sheet_to_json(sheet, { header: 1, defval: "" });
   const clean = (v: unknown) => String(v ?? "").replace(/\u00a0/g, " ").trim();
-  const first = (matrix[0] ?? []).map(clean);
   const headerIndex = matrix.findIndex((row) => row.some((v) => /empresa|institui[cç][aã]o|organiza[cç][aã]o|escola|nome/i.test(clean(v))) && row.some((v) => /email|e-mail|telefone|celular|contato/i.test(clean(v))));
   const results: ImportedContact[] = [];
   if (headerIndex >= 0) {
