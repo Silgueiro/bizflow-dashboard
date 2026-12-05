@@ -31,11 +31,13 @@ function Dashboard() {
 
   const aprovados = orcamentos.filter((o) => o.status === "Aprovado");
   const totalAprovado = aprovados.reduce((s, o) => s + orcamentoTotal(o, itens), 0);
+  const totalOrcamentos = orcamentos.reduce((s, o) => s + orcamentoTotal(o, itens), 0);
 
   const stats = [
     { label: "Clientes", value: String(clientes.length), icon: Users },
     { label: "Produtos", value: String(itens.length), icon: Package },
     { label: "Orçamentos", value: String(orcamentos.length), icon: FileText },
+    { label: "Total em orçamentos", value: brl(totalOrcamentos), icon: FileText },
     { label: "Total aprovado", value: brl(totalAprovado), icon: CheckCircle2 },
   ];
 
@@ -50,7 +52,7 @@ function Dashboard() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((s) => (
           <Card key={s.label}>
             <CardContent className="flex items-center gap-4 p-5">
