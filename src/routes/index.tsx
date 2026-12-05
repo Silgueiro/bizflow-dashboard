@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Users, Package, FileText, CheckCircle2, TrendingUp, Plus, Search } from "lucide-react";
+import { Users, Package, FileText, CheckCircle2, TrendingUp, Plus, Search, ContactRound } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +75,7 @@ function Dashboard() {
           <h2 className="text-base font-semibold">Acesso rápido</h2>
           <p className="text-sm text-muted-foreground">As tarefas mais usadas, sem precisar procurar no menu.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link to="/orcamentos" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
             <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Plus className="size-5" /></div>
             <p className="font-medium">Novo orçamento</p>
@@ -85,6 +85,11 @@ function Dashboard() {
             <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Search className="size-5" /></div>
             <p className="font-medium">Consultar produtos</p>
             <p className="mt-1 text-xs text-muted-foreground">Pesquise itens e preços cadastrados</p>
+          </Link>
+          <Link to="/contatos" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
+            <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><ContactRound className="size-5" /></div>
+            <p className="font-medium">Contatos comerciais</p>
+            <p className="mt-1 text-xs text-muted-foreground">Encontre e fale com compradores</p>
           </Link>
           <Link to="/clientes" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
             <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Users className="size-5" /></div>
