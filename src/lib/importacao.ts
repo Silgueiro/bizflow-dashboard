@@ -226,3 +226,14 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
   if (!results.length) throw new Error("Não encontrei contatos. Use uma tabela com colunas de nome, e-mail e telefone.");
   return results;
 }
+
+export async function downloadContactsSpreadsheet(contacts: ImportedContact[]) {
+  await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", () => !!window.XLSX);
+  const rows = [
+    ["Empresa / unidade", "Responsável", "E-mail", "Telefone", "Endereço", "Cidade", "UF", "Segmento", "Costuma enviar cotações", "Observações"],
+    ...contacts.map((c) => [c.organizationName, c.contactName, c.email, c.phone, c.address, c.city, c.state, c.segment, c.frequentlyQuotes ? "Sim" : "Não", c.notes]),
+  ];
+  const book = window.XLSX!.utils.book_new();
+  window.XLSX!.utils.book_append_sheet(book, window.XLSX!.utils.aoa_to_sheet(rows), "Contatos");
+  window.XLSX!.utils.writeFile(book, "contatos-comerciais.xlsx");
+}
