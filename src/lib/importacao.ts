@@ -81,7 +81,7 @@ async function greenRowsBySheet(data: ArrayBuffer, sheetNames: string[]) {
     if (xml) Array.from(xml.getElementsByTagName("c")).forEach((cell) => {
       const ref = cell.getAttribute("r") || "";
       const styleId = Number(cell.getAttribute("s") || 0);
-      const match = ref.match(/^[A-Z]+(\\d+)$/i);
+      const match = ref.match(/^[A-Z]+(\d+)$/i);
       if (match && greenStyleIds.has(styleId)) rows.add(Number(match[1]));
     });
     result.set(name, rows);
@@ -248,7 +248,9 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
     throw new Error("Para importar contatos, envie uma planilha Excel ou CSV.");
   }
   await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", () => !!window.XLSX);
-  const workbook = window.XLSX!.read(await file.arrayBuffer(), { type: "array", cellStyles: true });
+  const fileData = await file.arrayBuffer();
+  const workbook = window.XLSX!.read(fileData, { type: "array", cellStyles: true });
+  const greenRows = ext === "xlsx" ? await greenRowsBySheet(fileData, workbook.SheetNames) : new Map<string, Set<number>>();
   const clean = (v: unknown) => String(v ?? "").replace(/\u00a0/g, " ").trim();
   const results: ImportedContact[] = [];
 
