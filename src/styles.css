@@ -140,6 +140,19 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  :root { color-scheme: light; }
+  :root.dark { color-scheme: dark; }
+
+  button, a, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
