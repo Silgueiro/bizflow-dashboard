@@ -184,33 +184,44 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
   }
   await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", () => !!window.XLSX);
   const workbook = window.XLSX!.read(await file.arrayBuffer(), { type: "array", cellStyles: true });
-  const sheetName = workbook.SheetNames.find((name) => /SESI|SENAI/i.test(name)) ?? workbook.SheetNames[0];
-  const sheet = workbook.Sheets[sheetName] as Record<string, unknown>;
-  const matrix = window.XLSX!.utils.sheet_to_json(sheet, { header: 1, defval: "" });
   const clean = (v: unknown) => String(v ?? "").replace(/\u00a0/g, " ").trim();
-  const headerIndex = matrix.findIndex((row) => row.some((v) => /empresa|institui[cç][aã]o|organiza[cç][aã]o|escola|nome/i.test(clean(v))) && row.some((v) => /email|e-mail|telefone|celular|contato/i.test(clean(v))));
   const results: ImportedContact[] = [];
-  if (headerIndex >= 0) {
-    const headers = matrix[headerIndex].map((v) => clean(v).toLocaleLowerCase("pt-BR"));
-    const find = (patterns: RegExp[]) => headers.findIndex((h) => patterns.some((p) => p.test(h)));
-    const org = find([/empresa|institui|organiza|escola|cliente|nome da empresa/]);
-    const person = find([/contato|responsavel|comprador|nome da pessoa/]);
-    const email = find([/e-?mail/]);
-    const phone = find([/telefone|celular|whats|fone/]);
-    const address = find([/endere/]);
-    const city = find([/cidade|munic/]);
-    const state = find([/^uf$|estado/]);
-    const segment = find([/segmento|institui[cç][aã]o tipo/]);
-    for (const row of matrix.slice(headerIndex + 1)) {
-      const organizationName = clean(row[org >= 0 ? org : 0]);
-      if (!organizationName) continue;
-      results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]), frequentlyQuotes: false, notes: "Importado de planilha" });
+
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName] as Record<string, unknown>;
+    const matrix = window.XLSX!.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+    if (!matrix.length) continue;
+
+    const headerIndex = matrix.findIndex((row) =>
+      row.some((v) => /empresa|institui[cç][aã]o|organiza[cç][aã]o|escola|nome/i.test(clean(v))) &&
+      row.some((v) => /email|e-mail|telefone|celular|contato/i.test(clean(v)))
+    );
+
+    if (headerIndex >= 0) {
+      const headers = matrix[headerIndex].map((v) => clean(v).toLocaleLowerCase("pt-BR"));
+      const find = (patterns: RegExp[]) => headers.findIndex((h) => patterns.some((p) => p.test(h)));
+      const org = find([/empresa|institui|organiza|escola|cliente|nome da empresa/]);
+      const person = find([/contato|responsavel|comprador|nome da pessoa/]);
+      const email = find([/e-?mail/]);
+      const phone = find([/telefone|celular|whats|fone/]);
+      const address = find([/endere/]);
+      const city = find([/cidade|munic/]);
+      const state = find([/^uf$|estado/]);
+      const segment = find([/segmento|institui[cç][aã]o tipo/]);
+      for (const row of matrix.slice(headerIndex + 1)) {
+        const organizationName = clean(row[org >= 0 ? org : 0]);
+        if (!organizationName) continue;
+        results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]) || sheetName.toUpperCase(), frequentlyQuotes: false, notes: "Importado de planilha" });
+      }
+      continue;
     }
-  } else {
-    // Formato da lista SESI: quatro linhas por unidade (nome, cidade, endereço e telefone).
+
+    // Lista SESI: quatro linhas por unidade (nome, cidade, endereço e telefone).
+    let foundLegacy = false;
     for (let i = 0; i < matrix.length; i++) {
       const organizationName = clean(matrix[i]?.[0]);
       if (!/^(Escola SESI|SESI|SENAI)/i.test(organizationName)) continue;
+      foundLegacy = true;
       const city = clean(matrix[i + 1]?.[0]);
       const address = clean(matrix[i + 2]?.[0]);
       const phone = clean(matrix[i + 3]?.[0]).replace(/^Tel:\s*/i, "");
@@ -222,7 +233,17 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       results.push({ organizationName, contactName: "", email: "", phone, address, city, state: "SP", segment: sheetName.toUpperCase(), frequentlyQuotes, notes: "Importado de planilha" });
       i += 3;
     }
+
+    // Aba SENAI do arquivo recebido: unidade e responsável em A1/B1, e-mail em B2, telefone em B3.
+    if (!foundLegacy && /SENAI/i.test(sheetName)) {
+      const organizationName = clean(matrix[0]?.[0]);
+      const contactName = clean(matrix[0]?.[1]);
+      const email = clean(matrix[1]?.[1]);
+      const phone = clean(matrix[2]?.[1]);
+      if (organizationName) results.push({ organizationName, contactName, email, phone, address: "", city: "", state: "SP", segment: "SENAI", frequentlyQuotes: false, notes: "Importado de planilha" });
+    }
   }
+
   if (!results.length) throw new Error("Não encontrei contatos. Use uma tabela com colunas de nome, e-mail e telefone.");
   return results;
 }
