@@ -17,6 +17,11 @@ create table if not exists public.commercial_contacts (
 alter table public.commercial_contacts enable row level security;
 grant select, insert, update, delete on public.commercial_contacts to authenticated;
 
+drop policy if exists commercial_contacts_select on public.commercial_contacts;
+drop policy if exists commercial_contacts_insert on public.commercial_contacts;
+drop policy if exists commercial_contacts_update on public.commercial_contacts;
+drop policy if exists commercial_contacts_delete on public.commercial_contacts;
+
 create policy commercial_contacts_select on public.commercial_contacts
   for select to authenticated using (auth.uid() is not null);
 create policy commercial_contacts_insert on public.commercial_contacts
