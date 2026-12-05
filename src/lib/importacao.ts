@@ -216,12 +216,20 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       continue;
     }
 
+    // Aba SENAI do arquivo recebido: unidade e responsável em A1/B1, e-mail em B2, telefone em B3.
+    if (/SENAI/i.test(sheetName)) {
+      const organizationName = clean(matrix[0]?.[0]);
+      const contactName = clean(matrix[0]?.[1]);
+      const email = clean(matrix[1]?.[1]);
+      const phone = clean(matrix[2]?.[1]);
+      if (organizationName) results.push({ organizationName, contactName, email, phone, address: "", city: "", state: "SP", segment: "SENAI", frequentlyQuotes: false, notes: "Importado de planilha" });
+      continue;
+    }
+
     // Lista SESI: quatro linhas por unidade (nome, cidade, endereço e telefone).
-    let foundLegacy = false;
     for (let i = 0; i < matrix.length; i++) {
       const organizationName = clean(matrix[i]?.[0]);
-      if (!/^(Escola SESI|SESI|SENAI)/i.test(organizationName)) continue;
-      foundLegacy = true;
+      if (!/^Escola SESI/i.test(organizationName)) continue;
       const city = clean(matrix[i + 1]?.[0]);
       const address = clean(matrix[i + 2]?.[0]);
       const phone = clean(matrix[i + 3]?.[0]).replace(/^Tel:\s*/i, "");
@@ -234,14 +242,6 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       i += 3;
     }
 
-    // Aba SENAI do arquivo recebido: unidade e responsável em A1/B1, e-mail em B2, telefone em B3.
-    if (!foundLegacy && /SENAI/i.test(sheetName)) {
-      const organizationName = clean(matrix[0]?.[0]);
-      const contactName = clean(matrix[0]?.[1]);
-      const email = clean(matrix[1]?.[1]);
-      const phone = clean(matrix[2]?.[1]);
-      if (organizationName) results.push({ organizationName, contactName, email, phone, address: "", city: "", state: "SP", segment: "SENAI", frequentlyQuotes: false, notes: "Importado de planilha" });
-    }
   }
 
   if (!results.length) throw new Error("Não encontrei contatos. Use uma tabela com colunas de nome, e-mail e telefone.");
