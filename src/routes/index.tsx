@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Users, Package, FileText, CheckCircle2, TrendingUp } from "lucide-react";
+import { Users, Package, FileText, CheckCircle2, TrendingUp, Plus, Search } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
