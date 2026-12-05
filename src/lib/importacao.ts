@@ -29,7 +29,8 @@ function rowsFromMatrix(matrix: unknown[][]): ParsedLine[] {
   const headerAt = useful.findIndex((row) => row.some((cell) => /descri|produto|material|item/i.test(cell)) && row.some((cell) => /quant|qtd/i.test(cell)));
   const header = headerAt >= 0 ? useful[headerAt].map((v) => v.toLocaleLowerCase("pt-BR")) : [];
   const data = headerAt >= 0 ? useful.slice(headerAt + 1) : useful;
-  const descIndex = headerAt >= 0 ? Math.max(0, header.findIndex((v) => /descri|produto|material|item/.test(v))) : 0;
+  const descriptionColumn = header.findIndex((v) => /descri|produto|material/.test(v));
+  const descIndex = headerAt >= 0 ? (descriptionColumn >= 0 ? descriptionColumn : Math.max(0, header.findIndex((v) => /item/.test(v)))) : 0;
   const qtyIndex = headerAt >= 0 ? header.findIndex((v) => /quant|qtd/.test(v)) : 1;
   return data.flatMap((row) => {
     const descricao = row[descIndex] ?? "";
