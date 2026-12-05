@@ -105,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/clientes'
+    | '/contatos'
     | '/configuracoes'
     | '/itens'
     | '/login'
@@ -114,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/clientes'
+    | '/contatos'
     | '/configuracoes'
     | '/itens'
     | '/login'
