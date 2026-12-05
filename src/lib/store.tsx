@@ -121,7 +121,7 @@ type QuoteRow = {
   data: string;
   valid_until: string | null;
   notes: string;
-  quote_items: { product_id: string; quantity: number }[];
+  quote_items: { product_id: string; quantity: number; unit_price?: number }[];
 };
 type CompanyRow = {
   id: string;
@@ -334,10 +334,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveOrcamento = useCallback(async (o) => {
-    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => {
-      // unit_price snapshot uses 0 if product not found; app recomputes from current prices
-      return sum;
-    }, 0);
+    const { data: productRows, error: productError } = await supabase.from("products").select("id, price").in("id", o.itens.map((oi: OrcamentoItem) => oi.itemId));
+    if (productError) throw productError;
+    const priceById = new Map((productRows ?? []).map((p) => [p.id, Number(p.price) || 0]));
+    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => sum + (priceById.get(oi.itemId) ?? 0) * oi.quantidade, 0);
 
     const quoteRow = {
       client_id: o.clienteId || null,
@@ -386,7 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         quote_id: quoteId,
         product_id: oi.itemId,
         quantity: oi.quantidade,
-        unit_price: 0,
+        unit_price: priceById.get(oi.itemId) ?? 0,
       }));
       const { error: itemError } = await supabase.from("quote_items").insert(items);
       if (itemError) throw itemError;
