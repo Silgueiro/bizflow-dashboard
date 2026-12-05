@@ -72,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
+  '/contatos': typeof ContatosRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/itens': typeof ItensRoute
   '/login': typeof LoginRoute
@@ -82,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/clientes': typeof ClientesRoute
+  '/contatos': typeof ContatosRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/itens': typeof ItensRoute
   '/login': typeof LoginRoute
@@ -93,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/clientes'
+    | '/contatos'
     | '/configuracoes'
     | '/itens'
     | '/login'
@@ -143,6 +146,13 @@ declare module '@tanstack/react-router' {
       path: '/clientes'
       fullPath: '/clientes'
       preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contatos': {
+      id: '/contatos'
+      path: '/contatos'
+      fullPath: '/contatos'
+      preLoaderRoute: typeof ContatosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contatos': {
