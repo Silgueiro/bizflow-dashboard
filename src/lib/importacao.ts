@@ -46,7 +46,7 @@ function rowsFromPdfText(text: string): ParsedLine[] {
   let current: ParsedLine | null = null;
   const unitPattern = "unidades?|unid(?:ade)?s?|und|pç|pc|caixas?|cx|kg|g|m|mt|pares?|par|kits?|kit|rl|fr|l";
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/\\s+/g, " ").trim();
+    const line = raw.replace(/\s+/g, " ").trim();
     if (!line) continue;
     const start = line.match(new RegExp("^(\\\\d{1,3})\\\\s+(\\\\d+(?:[.,]\\\\d+)?)\\\\s+(" + unitPattern + ")\\\\s+(.+)$", "i"));
     if (start) {
