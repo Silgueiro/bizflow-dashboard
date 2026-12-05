@@ -176,7 +176,7 @@ function DocumentoOrcamento() {
                   <p className="text-muted-foreground">
                     {l.quantidade} × {brl(l.precoUnitario ?? l.item!.preco)}
                   </p>
-                  <p className="font-semibold">{brl(l.item!.preco * l.quantidade)}</p>
+                  <p className="font-semibold">{brl((l.precoUnitario ?? l.item!.preco) * l.quantidade)}</p>
                 </div>
               </li>
             ))}
