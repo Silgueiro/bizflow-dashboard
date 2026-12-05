@@ -96,7 +96,7 @@ function OrcamentosPage() {
     () =>
       linhas.reduce((s, l) => {
         const item = itens.find((i) => i.id === l.itemId);
-        return s + (item ? item.preco * l.quantidade : 0);
+        return s + (item ? (l.precoUnitario ?? item.preco) * l.quantidade : 0);
       }, 0),
     [linhas, itens],
   );
@@ -146,7 +146,7 @@ function OrcamentosPage() {
       toast.info("Este item já está no orçamento.");
       return;
     }
-    setLinhas([...linhas, { itemId, quantidade: 1 }]);
+    setLinhas([...linhas, { itemId, quantidade: 1, precoUnitario: itens.find((i) => i.id === itemId)?.preco ?? 0 }]);
   };
 
   const setQtd = (itemId: string, qtd: number) =>
@@ -191,7 +191,7 @@ function OrcamentosPage() {
       for (const row of linked) {
         const existing = next.find((line) => line.itemId === row.produtoId);
         if (existing) existing.quantidade += row.quantidade;
-        else next.push({ itemId: row.produtoId, quantidade: row.quantidade });
+        else next.push({ itemId: row.produtoId, quantidade: row.quantidade, precoUnitario: itens.find((item) => item.id === row.produtoId)?.preco ?? 0 });
       }
       return next;
     });
@@ -385,7 +385,7 @@ function OrcamentosPage() {
                     value=""
                     onChange={(v) => {
                       if (v && !linhas.some((l) => l.itemId === v)) {
-                        setLinhas([...linhas, { itemId: v, quantidade: 1 }]);
+                        setLinhas([...linhas, { itemId: v, quantidade: 1, precoUnitario: itens.find((i) => i.id === v)?.preco ?? 0 }]);
                       } else if (v) {
                         toast.info("Este item já está no orçamento.");
                       }
@@ -421,7 +421,7 @@ function OrcamentosPage() {
                             {item.descricao}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            Unitário: {brl(item.preco)}
+                            Unitário: {brl(l.precoUnitario ?? item.preco)}
                           </p>
                         </div>
                         <Input
@@ -432,7 +432,7 @@ function OrcamentosPage() {
                           onChange={(e) => setQtd(l.itemId, Number(e.target.value))}
                         />
                         <span className="w-28 text-right text-sm font-semibold">
-                          {brl(item.preco * l.quantidade)}
+                          {brl((l.precoUnitario ?? item.preco) * l.quantidade)}
                         </span>
                         <Button
                           variant="ghost"
