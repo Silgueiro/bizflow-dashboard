@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FileText, Plus, Trash2, Eye, Pencil, X, Percent, DollarSign } from "lucide-react";
+import { FileText, Plus, Trash2, Eye, Pencil, X, Percent, DollarSign, FileUp, Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ import {
 import { EmptyState } from "@/components/empty-state";
 import { ProdutoImagem } from "@/components/produto-imagem";
 import { SearchSelect } from "@/components/search-select";
+import { readRequestFile, downloadRequestSpreadsheet, type ImportedRequestLine } from "@/lib/importacao";
 import {
   brl,
   formatDate,
@@ -87,6 +88,9 @@ function OrcamentosPage() {
   const [desconto, setDesconto] = useState(0);
   const [impostos, setImpostos] = useState(0);
   const [toDelete, setToDelete] = useState<Orcamento | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importRows, setImportRows] = useState<ImportedRequestLine[]>([]);
 
   const subtotal = useMemo(
     () =>
@@ -121,6 +125,7 @@ function OrcamentosPage() {
     setObservacoes("");
     setDesconto(0);
     setImpostos(0);
+    setImportRows([]);
     setOpen(true);
   };
 
@@ -148,6 +153,51 @@ function OrcamentosPage() {
     setLinhas(
       linhas.map((l) => (l.itemId === itemId ? { ...l, quantidade: Math.max(1, qtd || 1) } : l)),
     );
+
+  const processarArquivo = async (file?: File) => {
+    if (!file) return;
+    setImportLoading(true);
+    try {
+      const rows = await readRequestFile(file);
+      if (!rows.length) {
+        toast.error("Não encontrei itens no arquivo. Confira se há uma tabela ou texto selecionável no PDF.");
+        return;
+      }
+      setImportRows(rows.map((row, index) => {
+        const normalized = row.descricao.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim();
+        const match = itens.find((item) => {
+          const name = item.nome.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+          return name === normalized || (normalized.length > 8 && (name.includes(normalized) || normalized.includes(name)));
+        });
+        return { ...row, id: `import-${index}`, produtoId: match?.id ?? "" };
+      }));
+      setImportOpen(true);
+      toast.success(`${rows.length} linha(s) extraída(s). Revise antes de adicionar.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível ler o arquivo.");
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const adicionarImportados = () => {
+    const linked = importRows.filter((row) => row.produtoId);
+    if (!linked.length) {
+      toast.error("Vincule pelo menos um item do arquivo a um produto do catálogo.");
+      return;
+    }
+    setLinhas((current) => {
+      const next = [...current];
+      for (const row of linked) {
+        const existing = next.find((line) => line.itemId === row.produtoId);
+        if (existing) existing.quantidade += row.quantidade;
+        else next.push({ itemId: row.produtoId, quantidade: row.quantidade });
+      }
+      return next;
+    });
+    setImportOpen(false);
+    toast.success(`${linked.length} item(ns) vinculado(s) ao orçamento. ${importRows.length - linked.length} sem vínculo ficaram de fora.`);
+  };
 
   const salvar = async () => {
     if (!clienteId) {
@@ -474,6 +524,37 @@ function OrcamentosPage() {
               Cancelar
             </Button>
             <Button onClick={salvar}>Salvar orçamento</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Revisar itens importados</DialogTitle>
+            <DialogDescription>Confira descrição e quantidade. Vincule cada linha a um produto já cadastrado; nenhum produto será criado ou alterado automaticamente.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">{importRows.filter((r) => r.produtoId).length} de {importRows.length} linha(s) vinculadas</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => downloadRequestSpreadsheet(importRows)}><Download className="mr-2 size-4" /> Exportar planilha</Button>
+          </div>
+          <div className="max-h-[52vh] overflow-auto rounded-md border">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead className="sticky top-0 bg-muted"><tr><th className="p-2 text-left">Descrição extraída</th><th className="w-24 p-2 text-left">Qtd.</th><th className="min-w-64 p-2 text-left">Produto do catálogo</th></tr></thead>
+              <tbody>
+                {importRows.map((row) => (
+                  <tr key={row.id} className="border-t">
+                    <td className="p-2"><Input value={row.descricao} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, descricao: e.target.value } : r))} /></td>
+                    <td className="p-2"><Input type="number" min={1} value={row.quantidade} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, quantidade: Math.max(1, Number(e.target.value) || 1) } : r))} /></td>
+                    <td className="p-2"><select className="h-10 w-full rounded-md border border-input bg-background px-2" value={row.produtoId} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, produtoId: e.target.value } : r))}><option value="">Não vinculado — ignorar</option>{itens.map((item) => <option key={item.id} value={item.id}>{item.nome} · {brl(item.preco)}</option>)}</select></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setImportOpen(false)}>Cancelar</Button>
+            <Button type="button" onClick={adicionarImportados}>Adicionar vinculados ao orçamento</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
