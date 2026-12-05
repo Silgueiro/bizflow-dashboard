@@ -175,7 +175,7 @@ const mapQuote = (r: QuoteRow): Orcamento => ({
   clienteId: r.client_id ?? "",
   data: r.data ?? "",
   validade: r.valid_until ?? "",
-  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity, precoUnitario: Number(qi.unit_price) || undefined })),
+  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity, precoUnitario: qi.unit_price == null ? undefined : Number(qi.unit_price) })),
   observacoes: r.notes ?? "",
   status: (r.status as StatusOrcamento) ?? "Pendente",
 });
