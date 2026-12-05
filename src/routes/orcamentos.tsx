@@ -546,13 +546,21 @@ function OrcamentosPage() {
             <Button type="button" variant="outline" size="sm" onClick={() => downloadRequestSpreadsheet(importRows)}><Download className="mr-2 size-4" /> Exportar planilha</Button>
           </div>
           <div className="max-h-[52vh] overflow-auto rounded-md border">
-            <table className="w-full min-w-[680px] text-sm">
-              <thead className="sticky top-0 bg-muted"><tr><th className="p-2 text-left">Descrição extraída</th><th className="w-24 p-2 text-left">Qtd.</th><th className="min-w-64 p-2 text-left">Produto do catálogo</th></tr></thead>
+            <table className="w-full min-w-[980px] text-sm">
+              <thead className="sticky top-0 z-10 bg-muted"><tr>
+                <th className="w-16 p-2 text-left">Item</th>
+                <th className="min-w-[360px] p-2 text-left">Descrição completa do material</th>
+                <th className="w-24 p-2 text-left">Qtd.</th>
+                <th className="w-28 p-2 text-left">Unidade</th>
+                <th className="min-w-64 p-2 text-left">Produto do catálogo</th>
+              </tr></thead>
               <tbody>
                 {importRows.map((row) => (
-                  <tr key={row.id} className="border-t">
-                    <td className="p-2"><Input value={row.descricao} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, descricao: e.target.value } : r))} /></td>
+                  <tr key={row.id} className="border-t align-top">
+                    <td className="p-2 pt-4 font-semibold">{row.numeroItem ?? "—"}</td>
+                    <td className="p-2"><Textarea rows={Math.min(8, Math.max(3, row.descricao.split("\\n").length))} className="min-h-[88px] whitespace-pre-wrap leading-5" value={row.descricao} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, descricao: e.target.value } : r))} /></td>
                     <td className="p-2"><Input type="number" min={1} value={row.quantidade} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, quantidade: Math.max(1, Number(e.target.value) || 1) } : r))} /></td>
+                    <td className="p-2 pt-4">{row.unidade || "—"}</td>
                     <td className="p-2"><select className="h-10 w-full rounded-md border border-input bg-background px-2" value={row.produtoId} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, produtoId: e.target.value } : r))}><option value="">Não vinculado — ignorar</option>{itens.map((item) => <option key={item.id} value={item.id}>{item.nome} · {brl(item.preco)}</option>)}</select></td>
                   </tr>
                 ))}
