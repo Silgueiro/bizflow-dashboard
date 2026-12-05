@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileText, Plus, Trash2, Eye, Pencil, X, Percent, DollarSign, FileUp, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -91,6 +91,7 @@ function OrcamentosPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [importRows, setImportRows] = useState<ImportedRequestLine[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const subtotal = useMemo(
     () =>
@@ -334,6 +335,7 @@ function OrcamentosPage() {
             <DialogDescription>
               Selecione o cliente, adicione os itens e ajuste as quantidades.
             </DialogDescription>
+            <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={(e) => { void processarArquivo(e.target.files?.[0]); e.currentTarget.value = ""; }} />
           </DialogHeader>
 
           <div className="space-y-5">
@@ -374,7 +376,12 @@ function OrcamentosPage() {
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <Label>Itens do orçamento</Label>
+                <div className="flex items-center gap-2">
+                  <Label>Itens do orçamento</Label>
+                  <Button type="button" variant="outline" size="sm" disabled={importLoading} onClick={() => fileInputRef.current?.click()}>
+                    <FileUp className="mr-2 size-4" /> {importLoading ? "Lendo arquivo..." : "Importar Excel / PDF"}
+                  </Button>
+                </div>
                 <div className="w-[260px]">
                   <SearchSelect
                     options={itens.map((i) => ({
