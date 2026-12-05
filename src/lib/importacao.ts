@@ -7,7 +7,10 @@ type PdfPage = { getTextContent: () => Promise<{ items: PdfItem[] }>; getViewpor
 type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (args: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<PdfPage> }> } };
 type OcrWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<void> };
 type Tesseract = { createWorker: (lang: string) => Promise<OcrWorker> };
-declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract } }
+type ZipEntry = { async: (type: "string") => Promise<string> };
+type ZipArchive = { file: (path: string) => ZipEntry | null };
+type JSZipApi = { loadAsync: (data: ArrayBuffer) => Promise<ZipArchive> };
+declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract; JSZip?: JSZipApi } }
 export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };
 export type ImportedContact = { organizationName: string; contactName: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequentlyQuotes: boolean; notes: string };
 type ParsedLine = Omit<ImportedRequestLine, "id" | "produtoId">;
@@ -22,7 +25,69 @@ function loadScript(src: string, test: () => boolean) {
     if (!existing) { script.src = src; script.async = true; document.head.appendChild(script); }
   });
 }
+
 const normalize = (v: unknown) => String(v ?? "").trim();
+
+// Lê a formatação diretamente do XML do XLSX. O SheetJS Community nem sempre
+// expõe cores de tema em cell.s, então usamos o estilo real gravado pelo Excel.
+async function greenRowsBySheet(data: ArrayBuffer, sheetNames: string[]) {
+  await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", () => !!window.JSZip);
+  const zip = await window.JSZip!.loadAsync(data);
+  const readXml = async (path: string) => {
+    const entry = zip.file(path);
+    return entry ? new DOMParser().parseFromString(await entry.async("string"), "application/xml") : null;
+  };
+  const styles = await readXml("xl/styles.xml");
+  const workbookXml = await readXml("xl/workbook.xml");
+  const relsXml = await readXml("xl/_rels/workbook.xml.rels");
+  const result = new Map<string, Set<number>>();
+  if (!styles || !workbookXml || !relsXml) return result;
+
+  const fillsNode = styles.getElementsByTagName("fills")[0];
+  const fills = fillsNode ? Array.from(fillsNode.children) : [];
+  const greenFillIds = new Set<number>();
+  fills.forEach((fill, index) => {
+    const color = fill.getElementsByTagName("fgColor")[0];
+    if (!color) return;
+    const theme = color.getAttribute("theme");
+    const rgb = (color.getAttribute("rgb") || "").toUpperCase();
+    if (theme === "9" || /^(FF)?(00B050|70AD47|92D050|A9D08E|C6E0B4)$/.test(rgb)) greenFillIds.add(index);
+  });
+
+  const xfsNode = styles.getElementsByTagName("cellXfs")[0];
+  const greenStyleIds = new Set<number>();
+  if (xfsNode) Array.from(xfsNode.children).forEach((xf, index) => {
+    const fillId = Number(xf.getAttribute("fillId") || 0);
+    if (greenFillIds.has(fillId)) greenStyleIds.add(index);
+  });
+
+  const targets = new Map<string, string>();
+  const relMap = new Map<string, string>();
+  Array.from(relsXml.getElementsByTagName("Relationship")).forEach((rel) => {
+    relMap.set(rel.getAttribute("Id") || "", rel.getAttribute("Target") || "");
+  });
+  Array.from(workbookXml.getElementsByTagName("sheet")).forEach((sheet) => {
+    const name = sheet.getAttribute("name") || "";
+    const rid = sheet.getAttribute("r:id") || sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || "";
+    const target = relMap.get(rid);
+    if (target) targets.set(name, target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`);
+  });
+
+  for (const name of sheetNames) {
+    const path = targets.get(name);
+    if (!path) continue;
+    const xml = await readXml(path);
+    const rows = new Set<number>();
+    if (xml) Array.from(xml.getElementsByTagName("c")).forEach((cell) => {
+      const ref = cell.getAttribute("r") || "";
+      const styleId = Number(cell.getAttribute("s") || 0);
+      const match = ref.match(/^[A-Z]+(\\d+)$/i);
+      if (match && greenStyleIds.has(styleId)) rows.add(Number(match[1]));
+    });
+    result.set(name, rows);
+  }
+  return result;
+}
 
 function rowsFromMatrix(matrix: unknown[][]): ParsedLine[] {
   const useful = matrix.map((row) => row.map(normalize)).filter((row) => row.some(Boolean));
@@ -234,11 +299,9 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       const city = clean(matrix[i + 1]?.[0]);
       const address = clean(matrix[i + 2]?.[0]);
       const phone = clean(matrix[i + 3]?.[0]).replace(/^Tel:\s*/i, "");
-      const cellAddress = window.XLSX!.utils.encode_cell?.({ r: i, c: 0 });
-      const cell = cellAddress ? sheet[cellAddress] as { s?: { fill?: { fgColor?: { rgb?: string; theme?: number } } } } : undefined;
-      const color = cell?.s?.fill?.fgColor;
-      const colorText = String(color?.rgb ?? "").toUpperCase();
-      const frequentlyQuotes = color?.theme === 9 || /00B050|70AD47|92D050|A9D08E|C6E0B4/.test(colorText);
+      // No arquivo recebido, a marcação verde cobre as células da unidade.
+      // Consideramos a linha do nome da escola e não dependemos do estilo do SheetJS.
+      const frequentlyQuotes = greenRows.get(sheetName)?.has(i + 1) ?? false;
       results.push({ organizationName, contactName: "", email: "", phone, address, city, state: "SP", segment: sheetName.toUpperCase(), frequentlyQuotes, notes: "Importado de planilha" });
       i += 3;
     }
