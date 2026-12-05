@@ -8,7 +8,7 @@ type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (args: o
 type OcrWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<void> };
 type Tesseract = { createWorker: (lang: string) => Promise<OcrWorker> };
 declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract } }
-export type ImportedRequestLine = { id: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };
+export type ImportedRequestLine = { id: string; numeroItem?: string; descricao: string; quantidade: number; unidade?: string; produtoId: string };
 type ParsedLine = Omit<ImportedRequestLine, "id" | "produtoId">;
 
 function loadScript(src: string, test: () => boolean) {
@@ -42,32 +42,75 @@ function rowsFromMatrix(matrix: unknown[][]): ParsedLine[] {
 }
 
 function rowsFromPdfText(text: string): ParsedLine[] {
-  const matrix = text.split(/\r?\n/).map((line) => {
-    const cleaned = line.replace(/\s+/g, " ").trim();
-    const match = cleaned.match(/^(?:\d{1,3}[.)-]?\s+)?(.+?)\s+(\d+(?:[.,]\d+)?)\s*(UN|UND|UNID|PÇ|PC|CX|KG|G|M|MT|PAR|KIT|RL|FR|L)?$/i);
-    return match ? [match[1].trim(), match[2], match[3] ?? ""] : [cleaned];
-  });
-  return rowsFromMatrix(matrix);
+  const rows: ParsedLine[] = [];
+  let current: ParsedLine | null = null;
+  const unitPattern = "unidades?|unid(?:ade)?s?|und|pç|pc|caixas?|cx|kg|g|m|mt|pares?|par|kits?|kit|rl|fr|l";
+  for (const raw of text.split(/\\r?\\n/)) {
+    const line = raw.replace(/\\s+/g, " ").trim();
+    if (!line) continue;
+    const start = line.match(new RegExp("^(\\\\d{1,3})\\\\s+(\\\\d+(?:[.,]\\\\d+)?)\\\\s+(" + unitPattern + ")\\\\s+(.+)$", "i"));
+    if (start) {
+      if (current) rows.push(current);
+      current = { descricao: start[4].trim(), quantidade: Math.max(1, Number(start[2].replace(",", ".")) || 1), unidade: start[3] };
+    } else if (current && !/^(finalidade|contabiliza|centro financeiro|item\\s+quantidade|descri[cç][aã]o do material|\\$\\s*unit)/i.test(line)) {
+      current.descricao += "\\n" + line;
+    }
+  }
+  if (current) rows.push(current);
+  return rows;
 }
 
-async function extractPdfText(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["promise"]>) {
-  const allLines: string[] = [];
+async function extractPdfRows(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["promise"]>): Promise<ParsedLine[]> {
+  const extracted: ParsedLine[] = [];
   for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
     const page = await pdf.getPage(pageNo);
     const content = await page.getTextContent();
-    const groups = new Map<number, string[]>();
+    const groups = new Map<number, Array<{ x: number; text: string }>>();
     for (const item of content.items) {
       const value = item.str?.trim();
       if (!value) continue;
+      const x = item.transform?.[4] ?? 0;
       const y = Math.round(item.transform?.[5] ?? 0);
       const group = groups.get(y) ?? [];
-      group.push(value);
+      group.push({ x, text: value });
       groups.set(y, group);
     }
-    const pageLines = [...groups.entries()].sort((a, b) => b[0] - a[0]).map(([, parts]) => parts.join(" "));
-    allLines.push(...pageLines);
+    const lines = [...groups.entries()].sort((a, b) => b[0] - a[0]).map(([y, parts]) => ({ y, parts: parts.sort((a, b) => a.x - b.x) }));
+    const header = lines.find((line) => {
+      const t = line.parts.map((p) => p.text).join(" ").toLocaleLowerCase("pt-BR");
+      return /item/.test(t) && /quant/.test(t) && /unid/.test(t) && /descri/.test(t);
+    });
+    if (!header) continue;
+    const findX = (pattern: RegExp) => header.parts.find((p) => pattern.test(p.text.toLocaleLowerCase("pt-BR")) )?.x;
+    const xItem = findX(/^item$/);
+    const xQty = findX(/quant/);
+    const xUnit = findX(/unid/);
+    const xDesc = findX(/descri/);
+    if ([xItem, xQty, xUnit, xDesc].some((x) => x == null)) continue;
+    const b1 = (xItem! + xQty!) / 2;
+    const b2 = (xQty! + xUnit!) / 2;
+    const b3 = (xUnit! + xDesc!) / 2;
+    let current: ParsedLine | null = null;
+    for (const line of lines.filter((l) => l.y < header.y)) {
+      const cells = ["", "", "", ""];
+      for (const part of line.parts) {
+        const col = part.x < b1 ? 0 : part.x < b2 ? 1 : part.x < b3 ? 2 : 3;
+        cells[col] += (cells[col] ? " " : "") + part.text;
+      }
+      const itemNo = cells[0].trim();
+      const qtyText = cells[1].trim().replace(",", ".");
+      const unitText = cells[2].trim();
+      const isNewItem = /^\\d{1,3}$/.test(itemNo) && /^\\d+(?:\\.\\d+)?$/.test(qtyText) && !!unitText;
+      if (isNewItem) {
+        if (current) extracted.push(current);
+        current = { descricao: cells[3].trim(), quantidade: Math.max(1, Number(qtyText) || 1), unidade: unitText };
+      } else if (current && cells[3].trim() && !/^(total|subtotal|observa[cç][aã]o)/i.test(cells[3].trim())) {
+        current.descricao += (current.descricao ? "\\n" : "") + cells[3].trim();
+      }
+    }
+    if (current) extracted.push(current);
   }
-  return allLines.join("\n");
+  return extracted;
 }
 
 async function extractPdfWithOcr(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["promise"]>) {
@@ -105,12 +148,15 @@ export async function readRequestFile(file: File): Promise<ParsedLine[]> {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", () => !!window.pdfjsLib);
     window.pdfjsLib!.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const pdf = await window.pdfjsLib!.getDocument({ data: await file.arrayBuffer() }).promise;
-    let text = await extractPdfText(pdf);
-    if (!text.trim()) {
-      try { text = await extractPdfWithOcr(pdf); }
-      catch { throw new Error("O PDF parece digitalizado. A leitura por OCR não conseguiu iniciar; confira sua conexão e tente novamente ou use um PDF com texto selecionável."); }
+    let rows = await extractPdfRows(pdf);
+    if (!rows.length) {
+      let text = await extractPdfText(pdf);
+      if (!text.trim()) {
+        try { text = await extractPdfWithOcr(pdf); }
+        catch { throw new Error("O PDF parece digitalizado. A leitura por OCR não conseguiu iniciar; confira sua conexão e tente novamente ou use um PDF com texto selecionável."); }
+      }
+      rows = rowsFromPdfText(text);
     }
-    const rows = rowsFromPdfText(text);
     if (!rows.length) throw new Error("O PDF foi lido, mas não consegui identificar as linhas e quantidades. Confira se o documento tem uma tabela legível.");
     return rows;
   }
