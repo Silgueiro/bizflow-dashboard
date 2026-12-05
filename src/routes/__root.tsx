@@ -154,7 +154,7 @@ function RootComponent() {
                       <span className="truncate text-sm font-medium text-muted-foreground">
                         Painel administrativo
                       </span>
-                    </header>
+                      <div className="ml-auto flex items-center gap-2">\n                        <span className="hidden text-xs text-muted-foreground sm:inline">Aparência</span>\n                        <ThemeToggle />\n                      </div>\n                    </header>
                     <main className="flex-1 p-4 md:p-8">
                       <Outlet />
                     </main>
