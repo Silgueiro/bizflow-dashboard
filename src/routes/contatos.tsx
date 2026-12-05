@@ -70,10 +70,13 @@ function ContatosPage() {
       const rows = await readContactsFile(file);
       let added = 0, updated = 0, skipped = 0;
       for (const row of rows) {
-        const existing = contatos.find((c) =>
-          (row.email && c.email.toLowerCase() === row.email.toLowerCase()) ||
-          (c.organizationName.toLowerCase() === row.organizationName.toLowerCase() && c.city.toLowerCase() === row.city.toLowerCase())
-        );
+        const existing = contatos.find((c) => {
+          const sameOrganization = c.organizationName.trim().toLocaleLowerCase("pt-BR") === row.organizationName.trim().toLocaleLowerCase("pt-BR");
+          const sameCity = c.city.trim().toLocaleLowerCase("pt-BR") === row.city.trim().toLocaleLowerCase("pt-BR");
+          const sameSesiUnit = sameOrganization && c.segment.toUpperCase() === "SESI" && row.segment.toUpperCase() === "SESI";
+          return (row.email && c.email.toLowerCase() === row.email.toLowerCase()) ||
+            (sameOrganization && (sameCity || sameSesiUnit));
+        });
         if (existing) {
           // Importação não sobrescreve dados existentes; só atualiza a marcação quando a planilha a trouxer.
           if (row.frequentlyQuotes && !existing.frequentlyQuotes) {
@@ -85,7 +88,8 @@ function ContatosPage() {
           added++;
         }
       }
-      toast.success(`Importação concluída: ${added} novo(s), ${updated} atualizado(s), ${skipped} já existente(s).`);
+      const marked = rows.filter((row) => row.frequentlyQuotes).length;
+      toast.success(`Importação concluída: ${added} novo(s), ${updated} atualizado(s), ${skipped} já existente(s). ${marked} marcado(s) como recorrente(s) na planilha.`);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Falha ao importar a planilha."); }
     finally { setImporting(false); }
   };
