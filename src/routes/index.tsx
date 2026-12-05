@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Users, Package, FileText, CheckCircle2, TrendingUp } from "lucide-react";
+import { Users, Package, FileText, CheckCircle2, TrendingUp, Plus, Search } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +67,30 @@ function Dashboard() {
           </Card>
         ))}
       </div>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold">Acesso rápido</h2>
+          <p className="text-sm text-muted-foreground">As tarefas mais usadas, sem precisar procurar no menu.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Link to="/orcamentos" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
+            <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Plus className="size-5" /></div>
+            <p className="font-medium">Novo orçamento</p>
+            <p className="mt-1 text-xs text-muted-foreground">Monte uma proposta para um cliente</p>
+          </Link>
+          <Link to="/itens" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
+            <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Search className="size-5" /></div>
+            <p className="font-medium">Consultar produtos</p>
+            <p className="mt-1 text-xs text-muted-foreground">Pesquise itens e preços cadastrados</p>
+          </Link>
+          <Link to="/clientes" className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/50">
+            <div className="mb-3 grid size-10 place-items-center rounded-lg bg-primary/10 text-primary"><Users className="size-5" /></div>
+            <p className="font-medium">Clientes</p>
+            <p className="mt-1 text-xs text-muted-foreground">Cadastre e encontre seus clientes</p>
+          </Link>
+        </div>
+      </section>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

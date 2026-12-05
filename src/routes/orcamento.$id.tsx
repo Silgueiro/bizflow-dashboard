@@ -62,7 +62,7 @@ function DocumentoOrcamento() {
   const enviarWhatsApp = () => {
     const tel = cliente?.telefone ? somenteDigitos(cliente.telefone) : "";
     const linhasMsg = linhas.map(
-      (l) => `• ${l.quantidade}x ${l.item!.nome} — ${brl(l.item!.preco * l.quantidade)}`,
+      (l) => `• ${l.quantidade}x ${l.item!.nome} — ${brl((l.precoUnitario ?? l.item!.preco) * l.quantidade)}`,
     );
     const msg = `Olá ${cliente?.nome ?? ""}! Segue o orçamento #${orcamento.numero}:\n\n${linhasMsg.join("\n")}\n\n*Total: ${brl(total)}*\nValidade: ${formatDate(orcamento.validade)}\n\nAguardamos seu retorno.`;
     const url = `https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(msg)}`;
@@ -174,9 +174,9 @@ function DocumentoOrcamento() {
                 </div>
                 <div className="text-right text-sm">
                   <p className="text-muted-foreground">
-                    {l.quantidade} × {brl(l.item!.preco)}
+                    {l.quantidade} × {brl(l.precoUnitario ?? l.item!.preco)}
                   </p>
-                  <p className="font-semibold">{brl(l.item!.preco * l.quantidade)}</p>
+                  <p className="font-semibold">{brl((l.precoUnitario ?? l.item!.preco) * l.quantidade)}</p>
                 </div>
               </li>
             ))}

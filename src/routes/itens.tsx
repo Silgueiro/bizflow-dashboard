@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Package, Plus, Pencil, Trash2, Upload, Globe } from "lucide-react";
+import { Package, Plus, Pencil, Trash2, Upload, Globe, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,8 @@ function ItensPage() {
   const [editing, setEditing] = useState<Item | null>(null);
   const [form, setForm] = useState(vazio);
   const [toDelete, setToDelete] = useState<Item | null>(null);
+  const [busca, setBusca] = useState("");
+  const itensFiltrados = itens.filter((i) => [i.nome, i.descricao, i.ncm].some((v) => v.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))));
 
   const abrirNovo = () => {
     setEditing(null);
@@ -200,6 +202,13 @@ function ItensPage() {
         </Button>
       </header>
 
+      {itens.length > 0 && (
+        <div className="relative max-w-xl">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, descrição ou NCM..." className="pl-9 pr-9" aria-label="Buscar produtos" />
+          {busca && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-8 -translate-y-1/2" onClick={() => setBusca("")}><X className="size-4" /><span className="sr-only">Limpar busca</span></Button>}
+        </div>
+      )}
       {itens.length === 0 ? (
         <EmptyState
           icon={Package}
@@ -213,7 +222,7 @@ function ItensPage() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {itens.map((i) => (
+          {itensFiltrados.map((i) => (
             <Card key={i.id} className="overflow-hidden pt-0">
               <ProdutoImagem src={i.imagem} alt={i.nome} className="h-40 w-full" />
               <CardContent className="space-y-2 p-5">
@@ -239,6 +248,7 @@ function ItensPage() {
           ))}
         </div>
       )}
+      {itens.length > 0 && itensFiltrados.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum produto encontrado para “{busca}”.</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">

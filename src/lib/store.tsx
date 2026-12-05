@@ -39,6 +39,7 @@ export type Item = {
 export type OrcamentoItem = {
   itemId: string;
   quantidade: number;
+  precoUnitario?: number;
 };
 
 export type StatusOrcamento = "Pendente" | "Aprovado" | "Recusado";
@@ -121,7 +122,7 @@ type QuoteRow = {
   data: string;
   valid_until: string | null;
   notes: string;
-  quote_items: { product_id: string; quantity: number }[];
+  quote_items: { product_id: string; quantity: number; unit_price?: number }[];
 };
 type CompanyRow = {
   id: string;
@@ -174,7 +175,7 @@ const mapQuote = (r: QuoteRow): Orcamento => ({
   clienteId: r.client_id ?? "",
   data: r.data ?? "",
   validade: r.valid_until ?? "",
-  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity })),
+  itens: (r.quote_items ?? []).map((qi) => ({ itemId: qi.product_id, quantidade: qi.quantity, precoUnitario: qi.unit_price == null ? undefined : Number(qi.unit_price) })),
   observacoes: r.notes ?? "",
   status: (r.status as StatusOrcamento) ?? "Pendente",
 });
@@ -334,10 +335,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveOrcamento = useCallback(async (o) => {
-    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => {
-      // unit_price snapshot uses 0 if product not found; app recomputes from current prices
-      return sum;
-    }, 0);
+    const { data: productRows, error: productError } = await supabase.from("products").select("id, price").in("id", o.itens.map((oi: OrcamentoItem) => oi.itemId));
+    if (productError) throw productError;
+    const priceById = new Map((productRows ?? []).map((p) => [p.id, Number(p.price) || 0]));
+    const total = o.itens.reduce((sum: number, oi: OrcamentoItem) => sum + (priceById.get(oi.itemId) ?? 0) * oi.quantidade, 0);
 
     const quoteRow = {
       client_id: o.clienteId || null,
@@ -386,7 +387,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         quote_id: quoteId,
         product_id: oi.itemId,
         quantity: oi.quantidade,
-        unit_price: 0,
+        unit_price: oi.precoUnitario ?? priceById.get(oi.itemId) ?? 0,
       }));
       const { error: itemError } = await supabase.from("quote_items").insert(items);
       if (itemError) throw itemError;
@@ -468,6 +469,6 @@ export const formatDate = (iso: string) => {
 export function orcamentoTotal(o: Orcamento, itens: Item[]) {
   return o.itens.reduce((sum, oi) => {
     const item = itens.find((i) => i.id === oi.itemId);
-    return sum + (item ? item.preco * oi.quantidade : 0);
+    return sum + (item ? (oi.precoUnitario ?? item.preco) * oi.quantidade : 0);
   }, 0);
 }

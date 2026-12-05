@@ -18,6 +18,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { StoreProvider } from "@/lib/store";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 function NotFoundComponent() {
   return (
@@ -114,7 +115,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <HeadContent />
       </head>
@@ -153,7 +154,7 @@ function RootComponent() {
                       <span className="truncate text-sm font-medium text-muted-foreground">
                         Painel administrativo
                       </span>
-                    </header>
+                      <div className="ml-auto flex items-center gap-2">\n                        <span className="hidden text-xs text-muted-foreground sm:inline">Aparência</span>\n                        <ThemeToggle />\n                      </div>\n                    </header>
                     <main className="flex-1 p-4 md:p-8">
                       <Outlet />
                     </main>
