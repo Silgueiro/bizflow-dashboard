@@ -160,9 +160,12 @@ function ContatosPage() {
                     {c.notes && <p className="pt-1 text-xs">{c.notes}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-                    {gmail && <Button size="sm" variant="outline" asChild><a href={gmail} target="_blank" rel="noreferrer"><Mail className="mr-2 size-4" />Abrir Gmail</a></Button>}
+                    {gmail ? (
+                      <Button size="sm" variant="outline" asChild><a href={gmail} target="_blank" rel="noreferrer"><Mail className="mr-2 size-4" />Enviar e-mail</a></Button>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => openEdit(c)}><Mail className="mr-2 size-4" />Adicionar e-mail</Button>
+                    )}
                     {wa && <Button size="sm" variant="outline" asChild><a href={wa} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 size-4" />WhatsApp</a></Button>}
-                    {!gmail && !wa && <span className="text-xs text-muted-foreground">Adicione e-mail ou telefone para ativar os atalhos.</span>}
                   </div>
                 </CardContent>
               </Card>
