@@ -14,7 +14,7 @@ type ParsedLine = Omit<ImportedRequestLine, "id" | "produtoId">;
 function loadScript(src: string, test: () => boolean) {
   return new Promise<void>((resolve, reject) => {
     if (test()) return resolve();
-    const existing = document.querySelector(\`script[src="\${src}"]\`);
+    const existing = document.querySelector(`script[src="${src}"]`);
     const script = existing ?? document.createElement("script");
     script.addEventListener("load", () => test() ? resolve() : reject(new Error("Biblioteca de leitura não carregou.")), { once: true });
     script.addEventListener("error", () => reject(new Error("Falha ao carregar biblioteca de leitura. Verifique sua conexão.")), { once: true });
