@@ -51,7 +51,7 @@ function rowsFromPdfText(text: string): ParsedLine[] {
     const start = line.match(new RegExp("^(\\\\d{1,3})\\\\s+(\\\\d+(?:[.,]\\\\d+)?)\\\\s+(" + unitPattern + ")\\\\s+(.+)$", "i"));
     if (start) {
       if (current) rows.push(current);
-      current = { descricao: start[4].trim(), quantidade: Math.max(1, Number(start[2].replace(",", ".")) || 1), unidade: start[3] };
+      current = { numeroItem: start[1], descricao: start[4].trim(), quantidade: Math.max(1, Number(start[2].replace(",", ".")) || 1), unidade: start[3] };
     } else if (current && !/^(finalidade|contabiliza|centro financeiro|item\\s+quantidade|descri[cç][aã]o do material|\\$\\s*unit)/i.test(line)) {
       current.descricao += "\\n" + line;
     }
@@ -103,7 +103,7 @@ async function extractPdfRows(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["pro
       const isNewItem = /^\\d{1,3}$/.test(itemNo) && /^\\d+(?:\\.\\d+)?$/.test(qtyText) && !!unitText;
       if (isNewItem) {
         if (current) extracted.push(current);
-        current = { descricao: cells[3].trim(), quantidade: Math.max(1, Number(qtyText) || 1), unidade: unitText };
+        current = { numeroItem: itemNo, descricao: cells[3].trim(), quantidade: Math.max(1, Number(qtyText) || 1), unidade: unitText };
       } else if (current && cells[3].trim() && !/^(total|subtotal|observa[cç][aã]o)/i.test(cells[3].trim())) {
         current.descricao += (current.descricao ? "\\n" : "") + cells[3].trim();
       }
@@ -165,7 +165,7 @@ export async function readRequestFile(file: File): Promise<ParsedLine[]> {
 
 export async function downloadRequestSpreadsheet(rows: ImportedRequestLine[]) {
   await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", () => !!window.XLSX);
-  const data = [["Descrição", "Quantidade", "Unidade", "Produto vinculado"], ...rows.map((r) => [r.descricao, r.quantidade, r.unidade ?? "", r.produtoId])];
+  const data = [["Item", "Descrição completa", "Quantidade", "Unidade", "Produto vinculado"], ...rows.map((r) => [r.numeroItem ?? "", r.descricao, r.quantidade, r.unidade ?? "", r.produtoId])];
   const book = window.XLSX!.utils.book_new();
   window.XLSX!.utils.book_append_sheet(book, window.XLSX!.utils.aoa_to_sheet(data), "Itens importados");
   window.XLSX!.utils.writeFile(book, "itens-importados.xlsx");
