@@ -45,7 +45,7 @@ function rowsFromPdfText(text: string): ParsedLine[] {
   const rows: ParsedLine[] = [];
   let current: ParsedLine | null = null;
   const unitPattern = "unidades?|unid(?:ade)?s?|und|pç|pc|caixas?|cx|kg|g|m|mt|pares?|par|kits?|kit|rl|fr|l";
-  for (const raw of text.split(/\\r?\\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/\\s+/g, " ").trim();
     if (!line) continue;
     const start = line.match(new RegExp("^(\\\\d{1,3})\\\\s+(\\\\d+(?:[.,]\\\\d+)?)\\\\s+(" + unitPattern + ")\\\\s+(.+)$", "i"));
@@ -53,7 +53,7 @@ function rowsFromPdfText(text: string): ParsedLine[] {
       if (current) rows.push(current);
       current = { numeroItem: start[1], descricao: start[4].trim(), quantidade: Math.max(1, Number(start[2].replace(",", ".")) || 1), unidade: start[3] };
     } else if (current && !/^(finalidade|contabiliza|centro financeiro|item\\s+quantidade|descri[cç][aã]o do material|\\$\\s*unit)/i.test(line)) {
-      current.descricao += "\\n" + line;
+      current.descricao += "\n" + line;
     }
   }
   if (current) rows.push(current);
@@ -100,12 +100,12 @@ async function extractPdfRows(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["pro
       const itemNo = cells[0].trim();
       const qtyText = cells[1].trim().replace(",", ".");
       const unitText = cells[2].trim();
-      const isNewItem = /^\\d{1,3}$/.test(itemNo) && /^\\d+(?:\\.\\d+)?$/.test(qtyText) && !!unitText;
+      const isNewItem = /^\d{1,3}$/.test(itemNo) && /^\d+(?:\.\d+)?$/.test(qtyText) && !!unitText;
       if (isNewItem) {
         if (current) extracted.push(current);
         current = { numeroItem: itemNo, descricao: cells[3].trim(), quantidade: Math.max(1, Number(qtyText) || 1), unidade: unitText };
       } else if (current && cells[3].trim() && !/^(total|subtotal|observa[cç][aã]o)/i.test(cells[3].trim())) {
-        current.descricao += (current.descricao ? "\\n" : "") + cells[3].trim();
+        current.descricao += (current.descricao ? "\n" : "") + cells[3].trim();
       }
     }
     if (current) extracted.push(current);
