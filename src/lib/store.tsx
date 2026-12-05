@@ -27,6 +27,20 @@ export type Cliente = {
   state: string;
 };
 
+export type Contato = {
+  id: string;
+  organizationName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  segment: string;
+  frequentlyQuotes: boolean;
+  notes: string;
+};
+
 export type Item = {
   id: string;
   nome: string;
@@ -77,11 +91,14 @@ type Ctx = {
   ready: boolean;
   clientes: Cliente[];
   itens: Item[];
+  contatos: Contato[];
   orcamentos: Orcamento[];
   empresa: Empresa;
   saveEmpresa: (e: Empresa) => Promise<void>;
   saveCliente: (c: Omit<Cliente, "id"> & { id?: string }) => Promise<void>;
   removeCliente: (id: string) => Promise<void>;
+  saveContato: (c: Omit<Contato, "id"> & { id?: string }) => Promise<void>;
+  removeContato: (id: string) => Promise<void>;
   saveItem: (i: Omit<Item, "id"> & { id?: string }) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
   saveOrcamento: (
@@ -113,6 +130,7 @@ const StoreContext = createContext<Ctx | null>(null);
 // ---- DB row types ----
 type ClientRow = { id: string; name: string; email: string; phone: string; address: string; notes: string; cnpj: string; ie: string; cep: string; logradouro: string; number: string; complement: string; neighborhood: string; city: string; state: string };
 type ProductRow = { id: string; name: string; description: string; price: number; image_url: string; ncm: string };
+type ContactRow = { id: string; organization_name: string; contact_name: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequently_quotes: boolean; notes: string };
 type QuoteRow = {
   id: string;
   numero: number;
@@ -160,6 +178,20 @@ const mapClient = (r: ClientRow): Cliente => ({
   state: r.state ?? "",
 });
 
+const mapContact = (r: ContactRow): Contato => ({
+  id: r.id,
+  organizationName: r.organization_name ?? "",
+  contactName: r.contact_name ?? "",
+  email: r.email ?? "",
+  phone: r.phone ?? "",
+  address: r.address ?? "",
+  city: r.city ?? "",
+  state: r.state ?? "",
+  segment: r.segment ?? "",
+  frequentlyQuotes: Boolean(r.frequently_quotes),
+  notes: r.notes ?? "",
+});
+
 const mapProduct = (r: ProductRow): Item => ({
   id: r.id,
   nome: r.name,
@@ -201,20 +233,23 @@ const mapCompany = (r: CompanyRow): Empresa => ({
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [itens, setItens] = useState<Item[]>([]);
+  const [contatos, setContatos] = useState<Contato[]>([]);
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([]);
   const [empresa, setEmpresa] = useState<Empresa>(EMPRESA_VAZIA);
   const [ready, setReady] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [c, p, q, comp] = await Promise.all([
+    const [c, p, contactsResult, q, comp] = await Promise.all([
       supabase.from("clients").select("*").order("created_at"),
       supabase.from("products").select("*").order("created_at"),
+      supabase.from("commercial_contacts").select("*").order("organization_name"),
       supabase.from("quotes").select("*, quote_items(*)").order("numero", { ascending: false }),
       supabase.from("company_settings").select("*").limit(1).maybeSingle(),
     ]);
 
     if (c.data) setClientes((c.data as ClientRow[]).map(mapClient));
     if (p.data) setItens((p.data as ProductRow[]).map(mapProduct));
+    if (contactsResult.data) setContatos((contactsResult.data as ContactRow[]).map(mapContact));
     if (q.data) setOrcamentos((q.data as QuoteRow[]).map(mapQuote));
     if (comp.data) setEmpresa(mapCompany(comp.data as CompanyRow));
   }, []);
@@ -295,6 +330,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       setClientes((prev) => [...prev, mapClient(data as ClientRow)]);
     }
+  }, []);
+
+  const saveContato = useCallback(async (c: Omit<Contato, "id"> & { id?: string }) => {
+    const row = {
+      organization_name: c.organizationName,
+      contact_name: c.contactName,
+      email: c.email,
+      phone: c.phone,
+      address: c.address,
+      city: c.city,
+      state: c.state,
+      segment: c.segment,
+      frequently_quotes: c.frequentlyQuotes,
+      notes: c.notes,
+    };
+    if (c.id) {
+      const { data, error } = await supabase.from("commercial_contacts").update(row).eq("id", c.id).select("*").single();
+      if (error) throw error;
+      const mapped = mapContact(data as ContactRow);
+      setContatos((prev) => prev.map((x) => x.id === mapped.id ? mapped : x));
+    } else {
+      const { data, error } = await supabase.from("commercial_contacts").insert(row).select("*").single();
+      if (error) throw error;
+      setContatos((prev) => [...prev, mapContact(data as ContactRow)]);
+    }
+  }, []);
+
+  const removeContato = useCallback(async (id: string) => {
+    const { error } = await supabase.from("commercial_contacts").delete().eq("id", id);
+    if (error) throw error;
+    setContatos((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
   const removeCliente = useCallback(async (id: string) => {
@@ -420,11 +486,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       clientes,
       itens,
+      contatos,
       orcamentos,
       empresa,
       saveEmpresa,
       saveCliente,
       removeCliente,
+      saveContato,
+      removeContato,
       saveItem,
       removeItem,
       saveOrcamento,
@@ -435,11 +504,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ready,
       clientes,
       itens,
+      contatos,
       orcamentos,
       empresa,
       saveEmpresa,
       saveCliente,
       removeCliente,
+      saveContato,
+      removeContato,
       saveItem,
       removeItem,
       saveOrcamento,
