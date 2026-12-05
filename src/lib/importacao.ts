@@ -76,12 +76,16 @@ async function extractPdfRows(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["pro
       groups.set(y, group);
     }
     const lines = [...groups.entries()].sort((a, b) => b[0] - a[0]).map(([y, parts]) => ({ y, parts: parts.sort((a, b) => a.x - b.x) }));
-    const header = lines.find((line) => {
-      const t = line.parts.map((p) => p.text).join(" ").toLocaleLowerCase("pt-BR");
+    const headerAnchor = lines.find((line) => {
+      const nearby = lines.filter((candidate) => Math.abs(candidate.y - line.y) <= 32);
+      const t = nearby.flatMap((candidate) => candidate.parts.map((p) => p.text)).join(" ").toLocaleLowerCase("pt-BR");
       return /item/.test(t) && /quant/.test(t) && /unid/.test(t) && /descri/.test(t);
     });
-    if (!header) continue;
-    const findX = (pattern: RegExp) => header.parts.find((p) => pattern.test(p.text.toLocaleLowerCase("pt-BR")) )?.x;
+    if (!headerAnchor) continue;
+    const headerLines = lines.filter((line) => Math.abs(line.y - headerAnchor.y) <= 32);
+    const headerBottomY = Math.min(...headerLines.map((line) => line.y));
+    const headerParts = headerLines.flatMap((line) => line.parts);
+    const findX = (pattern: RegExp) => headerParts.find((p) => pattern.test(p.text.toLocaleLowerCase("pt-BR")) )?.x;
     const xItem = findX(/^item$/);
     const xQty = findX(/quant/);
     const xUnit = findX(/unid/);
@@ -91,7 +95,7 @@ async function extractPdfRows(pdf: Awaited<ReturnType<PdfJs["getDocument"]>["pro
     const b2 = (xQty! + xUnit!) / 2;
     const b3 = (xUnit! + xDesc!) / 2;
     let current: ParsedLine | null = null;
-    for (const line of lines.filter((l) => l.y < header.y)) {
+    for (const line of lines.filter((l) => l.y < headerBottomY)) {
       const cells = ["", "", "", ""];
       for (const part of line.parts) {
         const col = part.x < b1 ? 0 : part.x < b2 ? 1 : part.x < b3 ? 2 : 3;
