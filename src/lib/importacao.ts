@@ -4,7 +4,7 @@ type SheetJs = {
 };
 type PdfItem = { str?: string; transform?: number[] };
 type PdfPage = { getTextContent: () => Promise<{ items: PdfItem[] }>; getViewport: (args: { scale: number }) => { width: number; height: number }; render: (args: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> } };
-type PdfJs = { getDocument: (args: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<PdfPage> }> } };
+type PdfJs = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (args: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<PdfPage> }> } };
 type OcrWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text: string } }>; terminate: () => Promise<void> };
 type Tesseract = { createWorker: (lang: string) => Promise<OcrWorker> };
 declare global { interface Window { XLSX?: SheetJs; pdfjsLib?: PdfJs; Tesseract?: Tesseract } }
@@ -103,6 +103,7 @@ export async function readRequestFile(file: File): Promise<ParsedLine[]> {
   }
   if (ext === "pdf") {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", () => !!window.pdfjsLib);
+    window.pdfjsLib!.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const pdf = await window.pdfjsLib!.getDocument({ data: await file.arrayBuffer() }).promise;
     let text = await extractPdfText(pdf);
     if (!text.trim()) {
