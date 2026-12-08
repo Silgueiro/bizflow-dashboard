@@ -48,6 +48,8 @@ export type Item = {
   preco: number;
   imagem: string;
   ncm: string;
+  ca: string;
+  productUrl: string;
 };
 
 export type OrcamentoItem = {
@@ -129,7 +131,7 @@ const StoreContext = createContext<Ctx | null>(null);
 
 // ---- DB row types ----
 type ClientRow = { id: string; name: string; email: string; phone: string; address: string; notes: string; cnpj: string; ie: string; cep: string; logradouro: string; number: string; complement: string; neighborhood: string; city: string; state: string };
-type ProductRow = { id: string; name: string; description: string; price: number; image_url: string; ncm: string };
+type ProductRow = { id: string; name: string; description: string; price: number; image_url: string; ncm: string; ca?: string | null; product_url?: string | null };
 type ContactRow = { id: string; organization_name: string; contact_name: string; email: string; phone: string; address: string; city: string; state: string; segment: string; frequently_quotes: boolean; notes: string };
 type QuoteRow = {
   id: string;
@@ -199,6 +201,8 @@ const mapProduct = (r: ProductRow): Item => ({
   preco: Number(r.price) ?? 0,
   imagem: r.image_url ?? "",
   ncm: r.ncm ?? "",
+  ca: r.ca ?? "",
+  productUrl: r.product_url ?? "",
 });
 
 const mapQuote = (r: QuoteRow): Orcamento => ({
@@ -376,6 +380,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       price: i.preco,
       image_url: i.imagem,
       ncm: i.ncm,
+      ca: i.ca,
+      product_url: i.productUrl,
     };
     if (i.id) {
       const { data, error } = await supabase
