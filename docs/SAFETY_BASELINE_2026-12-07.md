@@ -43,3 +43,15 @@ The SQL counts above are the baseline for later comparison. Do not delete, trunc
 5. Test with development/preview data first. Do not use production records as test fixtures that are modified.
 6. Re-run row-count and integrity checks after each approved migration; compare against the baseline and explain expected additions/changes.
 7. Keep provider API keys server-side; do not put secrets in browser code or repository files.
+
+
+## Findings from the initial application audit
+- The existing quote editor already supports importing a request, matching catalog items, discount and tax percentages, and generating a printable/PDF view. The new single-screen workflow should extend this existing path rather than replace it.
+- Quote persistence currently updates the quote header, deletes its existing `quote_items`, and inserts replacement rows as separate client-side requests. If the replacement insert fails after deletion, item rows can be lost. This needs an atomic database operation before we add more quote fields.
+- Historical quote item prices need special care: the current mapping treats a stored `unit_price` of zero as if no historical price existed, which can make old quote totals fall back to today's catalog price. We must preserve the actual stored unit price, including zero, and verify totals before/after the fix.
+- Supabase reports the CA/product URL migration as applied under version `20261208014542`, while the repository branch contains the equivalent two-column migration under filename/version `20261207230000_add_product_ca_and_url.sql`. The live columns exist, but the migration ledger/filename must be reconciled before any new migration is applied.
+- The Supabase table-list summary returned approximate row estimates that did not match SQL counts. The exact SQL counts in the baseline table above are the authoritative comparison values for this audit.
+- No production rows or schema were changed during this audit. The Vercel preview for the working branch is READY; it is not a production deployment and this check only confirms deployment readiness, not full functional QA.
+
+## Release gate
+Before the first database migration, obtain and verify a recoverable production backup/export (including all six tables and relevant storage objects), confirm how Vercel Preview is connected to Supabase, and create an isolated test database/environment. A Git branch or Vercel preview is not a substitute for a database backup.
