@@ -55,3 +55,5 @@ The SQL counts above are the baseline for later comparison. Do not delete, trunc
 
 ## Release gate
 Before the first database migration, obtain and verify a recoverable production backup/export (including all six tables and relevant storage objects), confirm how Vercel Preview is connected to Supabase, and create an isolated test database/environment. A Git branch or Vercel preview is not a substitute for a database backup.
+
+- Vercel environment-variable metadata shows `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured for both Preview and Production. Their values were not decrypted or inspected. Until a separate Preview database is configured and verified, a preview app may connect to the live Supabase project; therefore, do not perform create/update/delete tests against Preview.
