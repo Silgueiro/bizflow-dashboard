@@ -117,7 +117,7 @@ function ConsultaPrecosPage() {
     setImporting(true);
     try {
       const rows = await readRequestFile(file);
-      const added = rows.map((row, index) => ({ ...row, id: crypto.randomUUID(), produtoId: "" }));
+      const added = rows.map((row) => ({ ...row, id: crypto.randomUUID(), produtoId: "" }));
       setProducts((current) => [...current, ...added]);
       setSelectedId(added[0]?.id ?? "");
       toast.success(`${added.length} produto(s) importado(s) para consulta.`);
