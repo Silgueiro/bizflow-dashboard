@@ -71,18 +71,25 @@ function ContatosPage() {
       let added = 0, updated = 0, skipped = 0;
       for (const row of rows) {
         const existing = contatos.find((c) => {
+          const sameEmail = !!row.email && c.email.trim().toLowerCase() === row.email.trim().toLowerCase();
           const sameOrganization = c.organizationName.trim().toLocaleLowerCase("pt-BR") === row.organizationName.trim().toLocaleLowerCase("pt-BR");
-          const sameCity = c.city.trim().toLocaleLowerCase("pt-BR") === row.city.trim().toLocaleLowerCase("pt-BR");
+          const sameRadarPerson = sameOrganization && !!row.contactName && c.contactName.trim().toLocaleLowerCase("pt-BR") === row.contactName.trim().toLocaleLowerCase("pt-BR");
+          const samePhone = sameOrganization && !!row.phone && c.phone.replace(/\D/g, "") === row.phone.replace(/\D/g, "");
           const sameSesiUnit = sameOrganization && c.segment.toUpperCase() === "SESI" && row.segment.toUpperCase() === "SESI";
-          return (row.email && c.email.toLowerCase() === row.email.toLowerCase()) ||
-            (sameOrganization && (sameCity || sameSesiUnit));
+          return sameEmail || sameRadarPerson || samePhone || sameSesiUnit;
         });
         if (existing) {
-          // Importação não sobrescreve dados existentes; só atualiza a marcação quando a planilha a trouxer.
-          if (row.frequentlyQuotes && !existing.frequentlyQuotes) {
-            await saveContato({ ...existing, frequentlyQuotes: true });
-            updated++;
-          } else skipped++;
+          // Preserva dados existentes e completa apenas campos vazios com dados novos do Radar.
+          const merged = {
+            ...existing,
+            email: existing.email || row.email,
+            phone: existing.phone || row.phone,
+            contactName: existing.contactName || row.contactName,
+            notes: [existing.notes, ...(row.notes && !existing.notes.split(" | ").includes(row.notes) ? [row.notes] : [])].filter(Boolean).join(" | "),
+            frequentlyQuotes: existing.frequentlyQuotes || row.frequentlyQuotes,
+          };
+          const changed = merged.email !== existing.email || merged.phone !== existing.phone || merged.contactName !== existing.contactName || merged.notes !== existing.notes || merged.frequentlyQuotes !== existing.frequentlyQuotes;
+          if (changed) { await saveContato(merged); updated++; } else skipped++;
         } else {
           await saveContato(row);
           added++;
@@ -116,7 +123,7 @@ function ContatosPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importFile} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}><Upload className="mr-2 size-4" />{importing ? "Importando..." : "Importar Excel"}</Button>
+          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}><Upload className="mr-2 size-4" />{importing ? "Importando..." : "Importar Radar / Excel"}</Button>
           <Button variant="outline" onClick={() => downloadContactsSpreadsheet(contatos)} disabled={!contatos.length}><Download className="mr-2 size-4" />Exportar Excel</Button>
           <Button onClick={openNew}><Plus className="mr-2 size-4" />Novo contato</Button>
         </div>
