@@ -35,10 +35,49 @@ type MercadoLivreItem = {
 };
 
 type SearchState = { loading: boolean; results: MercadoLivreItem[]; error?: string };
-type RequestProduct = ImportedRequestLine & { search?: SearchState };
+type ProductIdentifiers = { ca: string; ncm: string; marca: string };
+type RequestProduct = ImportedRequestLine & { search?: SearchState; identifiers?: ProductIdentifiers };
 
 const normalize = (value: string) =>
-  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
+  value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
+
+const extractIdentifiers = (value: string): ProductIdentifiers => ({
+  ca: value.match(/\\bCA\\s*[:#-]?\\s*(\\d{3,8})\\b/i)?.[1] ?? "",
+  ncm: value.match(/\\bNCM\\s*[:#-]?\\s*(\\d{4,8})\\b/i)?.[1] ?? "",
+  marca: value.match(/\\b(?:marca|fabricante)\\s*[:=-]\\s*([^;,|\\n]+)/i)?.[1]?.trim() ?? "",
+});
+
+const getIdentifiers = (product: RequestProduct): ProductIdentifiers => ({
+  ...extractIdentifiers(product.descricao),
+  ...product.identifiers,
+});
+
+function compareOffer(product: RequestProduct, offer: MercadoLivreItem) {
+  const target = getIdentifiers(product);
+  const attrs = offer.attributes ?? [];
+  const attrValue = (patterns: RegExp[]) => attrs.find((attr) => patterns.some((pattern) => pattern.test(attr.name ?? "") || pattern.test(attr.id ?? "")))?.value_name ?? "";
+  const candidate = {
+    ca: attrValue([/\\bca\\b/i, /certificado de aprovacao/i]),
+    ncm: attrValue([/ncm/i]),
+    marca: attrValue([/marca/i, /brand/i]),
+  };
+  const norm = (value: string) => normalize(value).replace(/\\s/g, "");
+  if (target.ca) {
+    const exact = !!candidate.ca && norm(candidate.ca) === norm(target.ca);
+    return { label: exact ? "CA confirmado" : candidate.ca ? "CA divergente — revisar" : "CA não informado no anúncio", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 3 : 0 };
+  }
+  if (target.ncm) {
+    const exact = !!candidate.ncm && norm(candidate.ncm) === norm(target.ncm);
+    return { label: exact ? "NCM confirmado" : candidate.ncm ? "NCM divergente — revisar" : "NCM não informado no anúncio", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 2 : 0 };
+  }
+  if (target.marca) {
+    const exact = !!candidate.marca && normalize(candidate.marca) === normalize(target.marca);
+    return { label: exact ? "Marca confirmada" : candidate.marca ? "Marca divergente — revisar" : "Marca não identificada", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 1 : 0 };
+  }
+  const terms = normalize(product.descricao).split(" ").filter((word) => word.length > 2);
+  const ratio = terms.length ? terms.filter((word) => normalize(offer.title).includes(word)).length / terms.length : 0;
+  return { label: ratio >= 0.75 ? "Descrição próxima — conferir" : "Revisar especificações", tone: "text-amber-700 bg-amber-500/10", priority: 0 };
+}
 
 const webSearches = (query: string) => {
   const q = encodeURIComponent(query);
@@ -133,11 +172,16 @@ function ConsultaPrecosPage() {
     setSelectedId(product.id);
     setProducts((current) => current.map((item) => item.id === product.id ? { ...item, search: { loading: true, results: [] } } : item));
     try {
-      const url = `https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(product.descricao)}&limit=12`;
+      const ids = getIdentifiers(product);
+      const query = [ids.ca ? `CA ${ids.ca}` : "", ids.ncm ? `NCM ${ids.ncm}` : "", ids.marca, product.descricao].filter(Boolean).join(" ");
+      const url = `https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(query)}&limit=30`;
       const response = await fetch(url, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error(`Mercado Livre respondeu com status ${response.status}.`);
       const data = await response.json() as { results?: MercadoLivreItem[] };
-      const results = (data.results ?? []).filter((item) => item.permalink && Number.isFinite(Number(item.price))).sort((a, b) => Number(a.price) - Number(b.price));
+      const results = (data.results ?? []).filter((item) => item.permalink && Number.isFinite(Number(item.price))).sort((a, b) => {
+        const rank = compareOffer(product, b).priority - compareOffer(product, a).priority;
+        return rank || Number(a.price) - Number(b.price);
+      });
       setProducts((current) => current.map((item) => item.id === product.id ? { ...item, search: { loading: false, results } } : item));
       if (!results.length) toast.info("Nenhum resultado retornado. Use a pesquisa complementar nas lojas.");
     } catch (error) {
@@ -234,7 +278,7 @@ function ConsultaPrecosPage() {
                       <Globe className="mr-2 size-4" />Abrir pesquisa complementar
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">A busca automática gratuita desta primeira etapa consulta a API pública do Mercado Livre. A pesquisa complementar abre buscas direcionadas em outras lojas e no Google Shopping; esses sites não fornecem, em geral, uma API pública gratuita e irrestrita para capturar preços automaticamente. Nenhuma oferta é certificada como produto exato: confira marca, modelo, medidas, embalagem e CA antes de usar o preço.</p>
+                  <p className="text-xs text-muted-foreground">Prioridade obrigatória de identificação: CA → NCM → MARCA. A busca ordena os resultados por confirmação do identificador prioritário disponível. Se o anúncio não informar o dado ou houver divergência, o BizFlow sinaliza revisão e não presume equivalência; descrição e preço são critérios secundários.</p>
                 </CardContent>
               </Card>
 
@@ -244,7 +288,7 @@ function ConsultaPrecosPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between"><h3 className="font-semibold">Ofertas do Mercado Livre</h3><span className="text-xs text-muted-foreground">{selected.search.results.length} resultado(s) · menor preço primeiro</span></div>
                   {selected.search.results.length ? selected.search.results.map((offer) => {
-                    const match = matchLabel(selected.descricao, offer.title);
+                    const match = compareOffer(selected, offer);
                     return (
                       <Card key={offer.id}>
                         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row">
