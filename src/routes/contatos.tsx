@@ -85,7 +85,7 @@ function ContatosPage() {
             email: existing.email || row.email,
             phone: existing.phone || row.phone,
             contactName: existing.contactName || row.contactName,
-            notes: [existing.notes, row.notes].filter(Boolean).filter((value, index, all) => all.indexOf(value) === index).join(" | "),
+            notes: [existing.notes, ...(row.notes && !existing.notes.split(" | ").includes(row.notes) ? [row.notes] : [])].filter(Boolean).join(" | "),
             frequentlyQuotes: existing.frequentlyQuotes || row.frequentlyQuotes,
           };
           const changed = merged.email !== existing.email || merged.phone !== existing.phone || merged.contactName !== existing.contactName || merged.notes !== existing.notes || merged.frequentlyQuotes !== existing.frequentlyQuotes;
