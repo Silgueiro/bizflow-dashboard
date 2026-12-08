@@ -199,11 +199,11 @@ function ConsultaPrecosPage() {
                       {selected.search?.loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <ShoppingBag className="mr-2 size-4" />}
                       Buscar no Mercado Livre
                     </Button>
-                    <Button variant="outline" onClick={() => queries.forEach((entry) => window.open(entry.url, "_blank", "noopener,noreferrer"))}>
+                    <Button variant="outline" onClick={() => window.open(queries[0]?.url ?? "https://www.google.com/shopping", "_blank", "noopener,noreferrer")}>
                       <Globe className="mr-2 size-4" />Abrir pesquisa complementar
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">A busca automática gratuita desta primeira etapa consulta a API pública do Mercado Livre. A pesquisa complementar abre buscas direcionadas em outras lojas e no Google Shopping; esses sites não fornecem, em geral, uma API pública gratuita e irrestrita para capturar preços automaticamente.</p>
+                  <p className="text-xs text-muted-foreground">A busca automática gratuita desta primeira etapa consulta a API pública do Mercado Livre. A pesquisa complementar abre buscas direcionadas em outras lojas e no Google Shopping; esses sites não fornecem, em geral, uma API pública gratuita e irrestrita para capturar preços automaticamente. Nenhuma oferta é certificada como produto exato: confira marca, modelo, medidas, embalagem e CA antes de usar o preço.</p>
                 </CardContent>
               </Card>
 
