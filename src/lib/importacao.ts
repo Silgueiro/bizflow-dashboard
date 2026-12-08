@@ -113,9 +113,21 @@ function rowsFromMatrix(matrix: unknown[][]): ParsedLine[] {
   const descriptionColumn = header.findIndex((v) => /descri|produto|material/.test(v));
   const descIndex = headerAt >= 0 ? (descriptionColumn >= 0 ? descriptionColumn : Math.max(0, header.findIndex((v) => /item/.test(v)))) : 0;
   const qtyIndex = headerAt >= 0 ? header.findIndex((v) => /quant|qtd/.test(v)) : 1;
+  const caIndex = header.findIndex((v) => /^ca$|certificado de aprovacao|certificado de aprovação/.test(v));
+  const ncmIndex = header.findIndex((v) => /\\bncm\\b/.test(v));
+  const brandIndex = header.findIndex((v) => /\\bmarca\\b|fabricante/.test(v));
   return data.flatMap((row) => {
-    const descricao = row[descIndex] ?? "";
-    if (!descricao || /^(total|observa|descri|produto|material)$/i.test(descricao)) return [];
+    const baseDescription = row[descIndex] ?? "";
+    if (!baseDescription || /^(total|observa|descri|produto|material)$/i.test(baseDescription)) return [];
+    const ca = caIndex >= 0 ? row[caIndex] : "";
+    const ncm = ncmIndex >= 0 ? row[ncmIndex] : "";
+    const marca = brandIndex >= 0 ? row[brandIndex] : "";
+    const identifiers = [
+      ca && !/\\bCA\\s*[:#-]?\\s*\\d+/i.test(baseDescription) ? `CA ${ca}` : "",
+      ncm && !/\\bNCM\\s*[:#-]?\\s*\\d+/i.test(baseDescription) ? `NCM ${ncm}` : "",
+      marca && !/\\b(?:marca|fabricante)\\s*[:=-]/i.test(baseDescription) ? `MARCA: ${marca}` : "",
+    ].filter(Boolean);
+    const descricao = [baseDescription, ...identifiers].join(" — ");
     const rawQty = row[qtyIndex] ?? "";
     const quantidade = Math.max(1, Number(rawQty.replace(",", ".")) || 1);
     return [{ descricao, quantidade, unidade: row[qtyIndex + 1] ?? "" }];
