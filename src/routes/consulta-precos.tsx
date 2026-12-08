@@ -70,9 +70,29 @@ function ConsultaPrecosPage() {
   const [products, setProducts] = useState<RequestProduct[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [importing, setImporting] = useState(false);
+  const [catalogId, setCatalogId] = useState("");
 
   const selected = products.find((item) => item.id === selectedId) ?? products[0];
   const queries = useMemo(() => selected ? webSearches(selected.descricao) : [], [selected?.id, selected?.descricao]);
+
+  const addCatalogProduct = () => {
+    const item = itens.find((entry) => entry.id === catalogId);
+    if (!item) {
+      toast.error("Selecione um produto do catálogo.");
+      return;
+    }
+    const product: RequestProduct = {
+      id: crypto.randomUUID(),
+      descricao: [item.nome, item.descricao, item.ncm ? `NCM ${item.ncm}` : "", item.ca ? `CA ${item.ca}` : ""].filter(Boolean).join(" — "),
+      quantidade: 1,
+      unidade: "un.",
+      produtoId: item.id,
+    };
+    setProducts((current) => [...current, product]);
+    setSelectedId(product.id);
+    setCatalogId("");
+    toast.success("Produto do catálogo adicionado à consulta.");
+  };
 
   const addManualProducts = () => {
     const rows = manual.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
