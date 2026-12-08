@@ -39,12 +39,12 @@ type ProductIdentifiers = { ca: string; ncm: string; marca: string };
 type RequestProduct = ImportedRequestLine & { search?: SearchState; identifiers?: ProductIdentifiers };
 
 const normalize = (value: string) =>
-  value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, " ").trim();
 
 const extractIdentifiers = (value: string): ProductIdentifiers => ({
-  ca: value.match(/\\bCA\\s*[:#-]?\\s*(\\d{3,8})\\b/i)?.[1] ?? "",
-  ncm: value.match(/\\bNCM\\s*[:#-]?\\s*(\\d{4,8})\\b/i)?.[1] ?? "",
-  marca: value.match(/\\b(?:marca|fabricante)\\s*[:=-]\\s*([^;,|\\n]+)/i)?.[1]?.trim() ?? "",
+  ca: value.match(/\bCA\s*[:#-]?\s*(\d{3,8})\b/i)?.[1] ?? "",
+  ncm: value.match(/\bNCM\s*[:#-]?\s*(\d{4,8})\b/i)?.[1] ?? "",
+  marca: value.match(/\b(?:marca|fabricante)\s*[:=-]\s*([^;,|\n]+)/i)?.[1]?.trim() ?? "",
 });
 
 const getIdentifiers = (product: RequestProduct): ProductIdentifiers => ({
@@ -57,11 +57,11 @@ function compareOffer(product: RequestProduct, offer: MercadoLivreItem) {
   const attrs = offer.attributes ?? [];
   const attrValue = (patterns: RegExp[]) => attrs.find((attr) => patterns.some((pattern) => pattern.test(attr.name ?? "") || pattern.test(attr.id ?? "")))?.value_name ?? "";
   const candidate = {
-    ca: attrValue([/\\bca\\b/i, /certificado de aprovacao/i]),
+    ca: attrValue([/\bca\b/i, /certificado de aprovacao/i]),
     ncm: attrValue([/ncm/i]),
     marca: attrValue([/marca/i, /brand/i]),
   };
-  const norm = (value: string) => normalize(value).replace(/\\s/g, "");
+  const norm = (value: string) => normalize(value).replace(/\s/g, "");
   if (target.ca) {
     const exact = !!candidate.ca && norm(candidate.ca) === norm(target.ca);
     return { label: exact ? "CA confirmado" : candidate.ca ? "CA divergente — revisar" : "CA não informado no anúncio", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 3 : 0 };
