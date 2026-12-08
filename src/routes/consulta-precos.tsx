@@ -177,6 +177,18 @@ function ConsultaPrecosPage() {
             </Button>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.pdf" className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
           </div>
+          {itens.length > 0 && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1 space-y-2">
+                <Label htmlFor="produto-catalogo">Adicionar do catálogo existente</Label>
+                <select id="produto-catalogo" value={catalogId} onChange={(event) => setCatalogId(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="">Selecione um produto cadastrado...</option>
+                  {itens.map((item) => <option key={item.id} value={item.id}>{item.nome}{item.ca ? ` · CA ${item.ca}` : ""}</option>)}
+                </select>
+              </div>
+              <Button type="button" variant="outline" onClick={addCatalogProduct}>Adicionar do catálogo</Button>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="produtos-consulta">Lista de produtos</Label>
             <Textarea id="produtos-consulta" value={manual} onChange={(event) => setManual(event.target.value)} rows={3} placeholder={"Ex.: Luva de segurança nitrílica CA 12345 tamanho G\nCadeira giratória presidente com apoio lombar"} />
