@@ -58,11 +58,11 @@ function compareOffer(product: RequestProduct, offer: MercadoLivreItem) {
   const attrValue = (patterns: RegExp[]) => attrs.find((attr) => patterns.some((pattern) => pattern.test(attr.name ?? "") || pattern.test(attr.id ?? "")))?.value_name ?? "";
   const titleIds = extractIdentifiers(offer.title);
   const candidate = {
-    ca: attrValue([/\\bca\\b/i, /certificado de aprovacao/i]) || titleIds.ca,
+    ca: attrValue([/\bca\b/i, /certificado de aprovacao/i]) || titleIds.ca,
     ncm: attrValue([/ncm/i]) || titleIds.ncm,
     marca: attrValue([/marca/i, /brand/i]) || (target.marca && normalize(offer.title).includes(normalize(target.marca)) ? target.marca : ""),
   };
-  const normCode = (value: string) => value.replace(/\\D/g, "");
+  const normCode = (value: string) => value.replace(/\D/g, "");
   const caExact = !!target.ca && !!candidate.ca && normCode(candidate.ca) === normCode(target.ca);
   const ncmExact = !!target.ncm && !!candidate.ncm && normCode(candidate.ncm) === normCode(target.ncm);
   const brandExact = !!target.marca && !!candidate.marca && normalize(candidate.marca) === normalize(target.marca);
