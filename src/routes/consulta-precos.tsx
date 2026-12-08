@@ -56,27 +56,33 @@ function compareOffer(product: RequestProduct, offer: MercadoLivreItem) {
   const target = getIdentifiers(product);
   const attrs = offer.attributes ?? [];
   const attrValue = (patterns: RegExp[]) => attrs.find((attr) => patterns.some((pattern) => pattern.test(attr.name ?? "") || pattern.test(attr.id ?? "")))?.value_name ?? "";
+  const titleIds = extractIdentifiers(offer.title);
   const candidate = {
-    ca: attrValue([/\bca\b/i, /certificado de aprovacao/i]),
-    ncm: attrValue([/ncm/i]),
-    marca: attrValue([/marca/i, /brand/i]),
+    ca: attrValue([/\\bca\\b/i, /certificado de aprovacao/i]) || titleIds.ca,
+    ncm: attrValue([/ncm/i]) || titleIds.ncm,
+    marca: attrValue([/marca/i, /brand/i]) || (target.marca && normalize(offer.title).includes(normalize(target.marca)) ? target.marca : ""),
   };
-  const norm = (value: string) => normalize(value).replace(/\s/g, "");
-  if (target.ca) {
-    const exact = !!candidate.ca && norm(candidate.ca) === norm(target.ca);
-    return { label: exact ? "CA confirmado" : candidate.ca ? "CA divergente — revisar" : "CA não informado no anúncio", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 3 : 0 };
-  }
-  if (target.ncm) {
-    const exact = !!candidate.ncm && norm(candidate.ncm) === norm(target.ncm);
-    return { label: exact ? "NCM confirmado" : candidate.ncm ? "NCM divergente — revisar" : "NCM não informado no anúncio", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 2 : 0 };
-  }
-  if (target.marca) {
-    const exact = !!candidate.marca && normalize(candidate.marca) === normalize(target.marca);
-    return { label: exact ? "Marca confirmada" : candidate.marca ? "Marca divergente — revisar" : "Marca não identificada", tone: exact ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority: exact ? 1 : 0 };
-  }
-  const terms = normalize(product.descricao).split(" ").filter((word) => word.length > 2);
-  const ratio = terms.length ? terms.filter((word) => normalize(offer.title).includes(word)).length / terms.length : 0;
-  return { label: ratio >= 0.75 ? "Descrição próxima — conferir" : "Revisar especificações", tone: "text-amber-700 bg-amber-500/10", priority: 0 };
+  const normCode = (value: string) => value.replace(/\\D/g, "");
+  const caExact = !!target.ca && !!candidate.ca && normCode(candidate.ca) === normCode(target.ca);
+  const ncmExact = !!target.ncm && !!candidate.ncm && normCode(candidate.ncm) === normCode(target.ncm);
+  const brandExact = !!target.marca && !!candidate.marca && normalize(candidate.marca) === normalize(target.marca);
+
+  // Pontuação em degraus: CA sempre domina NCM; NCM sempre domina marca.
+  // Dados ausentes ou divergentes nunca viram confirmação automática.
+  const priority = target.ca
+    ? (caExact ? 300 : -300) + (target.ncm ? (ncmExact ? 20 : -20) : 0) + (target.marca ? (brandExact ? 1 : -1) : 0)
+    : target.ncm
+      ? (ncmExact ? 200 : -200) + (target.marca ? (brandExact ? 1 : -1) : 0)
+      : target.marca
+        ? (brandExact ? 100 : -100)
+        : 0;
+
+  let label = "Revisar especificações";
+  if (target.ca) label = caExact ? (target.ncm && !ncmExact ? "CA confirmado · NCM pendente/divergente" : target.marca && !brandExact ? "CA confirmado · marca pendente/divergente" : "CA confirmado") : candidate.ca ? "CA divergente — revisar" : "CA não informado no anúncio";
+  else if (target.ncm) label = ncmExact ? (target.marca && !brandExact ? "NCM confirmado · marca pendente/divergente" : "NCM confirmado") : candidate.ncm ? "NCM divergente — revisar" : "NCM não informado no anúncio";
+  else if (target.marca) label = brandExact ? "Marca confirmada" : candidate.marca ? "Marca divergente — revisar" : "Marca não identificada";
+  const confirmed = target.ca ? caExact : target.ncm ? ncmExact : target.marca ? brandExact : false;
+  return { label, tone: confirmed ? "text-emerald-700 bg-emerald-500/10" : "text-amber-700 bg-amber-500/10", priority };
 }
 
 const webSearches = (query: string) => {
@@ -90,17 +96,6 @@ const webSearches = (query: string) => {
     { name: "Magalu", url: `https://www.magazineluiza.com.br/busca/${q}/` },
   ];
 };
-
-function matchLabel(query: string, title: string) {
-  const a = normalize(query);
-  const b = normalize(title);
-  if (a === b || b.includes(a)) return { label: "Texto muito próximo", tone: "text-emerald-700 bg-emerald-500/10" };
-  const tokens = a.split(" ").filter((word) => word.length > 2);
-  const matched = tokens.filter((word) => b.includes(word)).length;
-  const ratio = tokens.length ? matched / tokens.length : 0;
-  if (ratio >= 0.75) return { label: "Possível compatibilidade", tone: "text-amber-700 bg-amber-500/10" };
-  return { label: "Revisar especificações", tone: "text-muted-foreground bg-muted" };
-}
 
 function ConsultaPrecosPage() {
   const { itens } = useStore();
