@@ -71,6 +71,23 @@ const hoje = () => new Date().toISOString().slice(0, 10);
 const emDias = (dias: number) =>
   new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
 
+const normalizeWords = (value: string) =>
+  value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]+/g) ?? [];
+const STOP_WORDS = new Set(["com","sem","para","por","dos","das","de","da","do","e","ou","em","no","na","nos","nas","un","und","unid","unidade","unidades","material","produto","item"]);
+function findCatalogMatch(description: string, catalog: Item[]) {
+  const tokens = new Set(normalizeWords(description).filter((word) => word.length >= 3 && !STOP_WORDS.has(word)));
+  if (!tokens.size) return "";
+  const ranked = catalog.map((item) => {
+    const itemTokens = new Set(normalizeWords([item.nome, item.descricao, item.ca, item.ncm].join(" ")).filter((word) => word.length >= 3 && !STOP_WORDS.has(word)));
+    const overlap = [...tokens].filter((word) => itemTokens.has(word)).length;
+    const exact = normalizeWords(item.nome).join(" ") === normalizeWords(description).join(" ");
+    return { id: item.id, score: exact ? 1000 : overlap };
+  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+  if (!ranked.length) return "";
+  // Empates ficam para revisão manual, evitando associar o produto errado.
+  return ranked.length === 1 || ranked[0].score > ranked[1].score ? ranked[0].id : "";
+}
+
 const statusVariant = (s: StatusOrcamento) =>
   s === "Aprovado" ? "default" : s === "Recusado" ? "destructive" : "secondary";
 
@@ -164,14 +181,11 @@ function OrcamentosPage() {
         toast.error("Não encontrei itens no arquivo. Confira se há uma tabela ou texto selecionável no PDF.");
         return;
       }
-      setImportRows(rows.map((row, index) => {
-        const normalized = row.descricao.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim();
-        const match = itens.find((item) => {
-          const name = item.nome.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-          return name === normalized || (normalized.length > 8 && (name.includes(normalized) || normalized.includes(name)));
-        });
-        return { ...row, id: `import-${index}`, produtoId: match?.id ?? "" };
-      }));
+      setImportRows(rows.map((row, index) => ({
+        ...row,
+        id: `import-${index}`,
+        produtoId: findCatalogMatch(row.descricao, itens),
+      })));
       setImportOpen(true);
       toast.success(`${rows.length} linha(s) extraída(s). Revise antes de adicionar.`);
     } catch (error) {
@@ -387,7 +401,7 @@ function OrcamentosPage() {
                     options={itens.map((i) => ({
                       value: i.id,
                       label: i.nome,
-                      sublabel: `${brl(i.preco)}${i.ncm ? " • NCM " + i.ncm : ""}`,
+                      sublabel: `${brl(i.preco)}${i.ncm ? " • NCM " + i.ncm : ""}${i.ca ? " • CA " + i.ca : ""}`,
                     }))}
                     value=""
                     onChange={(v) => {
@@ -539,7 +553,7 @@ function OrcamentosPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Revisar itens importados</DialogTitle>
-            <DialogDescription>Confira descrição e quantidade. Vincule cada linha a um produto já cadastrado; nenhum produto será criado ou alterado automaticamente.</DialogDescription>
+            <DialogDescription>Confira descrição e quantidade. O sistema sugere automaticamente pelo nome e por palavras idênticas. Empates ficam sem vínculo para você escolher; nenhum produto é criado ou alterado.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">{importRows.filter((r) => r.produtoId).length} de {importRows.length} linha(s) vinculadas</p>
@@ -561,7 +575,7 @@ function OrcamentosPage() {
                     <td className="p-2"><Textarea rows={Math.min(8, Math.max(3, row.descricao.split("\\n").length))} className="min-h-[88px] whitespace-pre-wrap leading-5" value={row.descricao} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, descricao: e.target.value } : r))} /></td>
                     <td className="p-2"><Input type="number" min={1} value={row.quantidade} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, quantidade: Math.max(1, Number(e.target.value) || 1) } : r))} /></td>
                     <td className="p-2 pt-4">{row.unidade || "—"}</td>
-                    <td className="p-2"><select className="h-10 w-full rounded-md border border-input bg-background px-2" value={row.produtoId} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, produtoId: e.target.value } : r))}><option value="">Não vinculado — ignorar</option>{itens.map((item) => <option key={item.id} value={item.id}>{item.nome} · {brl(item.preco)}</option>)}</select></td>
+                    <td className="p-2"><select className="h-10 w-full rounded-md border border-input bg-background px-2" value={row.produtoId} onChange={(e) => setImportRows((prev) => prev.map((r) => r.id === row.id ? { ...r, produtoId: e.target.value } : r))}><option value="">Não vinculado — ignorar</option>{itens.map((item) => <option key={item.id} value={item.id}>{item.nome} · {brl(item.preco)}{item.ca ? ` · CA ${item.ca}` : ""}</option>)}</select></td>
                   </tr>
                 ))}
               </tbody>
