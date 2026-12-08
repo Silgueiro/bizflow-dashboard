@@ -43,6 +43,7 @@ import {
   formatDate,
   orcamentoTotal,
   useStore,
+  type Item,
   type Orcamento,
   type OrcamentoItem,
   type StatusOrcamento,
