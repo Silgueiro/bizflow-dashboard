@@ -63,6 +63,21 @@ function matchLabel(query: string, title: string) {
   return { label: "Revisar especificações", tone: "text-muted-foreground bg-muted" };
 }
 
+function findCatalogMatch(description: string, catalog: ReturnType<typeof useStore>["itens"]) {
+  const tokens = new Set(normalize(description).split(" ").filter((word) => word.length >= 3));
+  if (!tokens.size) return "";
+  const ranked = catalog.map((item) => {
+    const text = normalize([item.nome, item.descricao, item.ca, item.ncm].filter(Boolean).join(" "));
+    const itemTokens = new Set(text.split(" ").filter((word) => word.length >= 3));
+    const overlap = [...tokens].filter((word) => itemTokens.has(word)).length;
+    const exact = normalize(item.nome) === normalize(description);
+    return { id: item.id, score: exact ? 1000 : overlap / tokens.size };
+  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+  // Vincula automaticamente somente correspondência inequívoca e forte.
+  if (!ranked.length || (ranked.length > 1 && ranked[0].score === ranked[1].score)) return "";
+  return ranked[0].score >= 0.8 ? ranked[0].id : "";
+}
+
 function ConsultaPrecosPage() {
   const { itens } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -104,7 +119,7 @@ function ConsultaPrecosPage() {
       id: crypto.randomUUID(),
       descricao,
       quantidade: 1,
-      produtoId: "",
+      produtoId: findCatalogMatch(descricao, itens),
       numeroItem: String(products.length + index + 1),
     }));
     setProducts((current) => [...current, ...added]);
@@ -117,7 +132,7 @@ function ConsultaPrecosPage() {
     setImporting(true);
     try {
       const rows = await readRequestFile(file);
-      const added = rows.map((row) => ({ ...row, id: crypto.randomUUID(), produtoId: "" }));
+      const added = rows.map((row) => ({ ...row, id: crypto.randomUUID(), produtoId: findCatalogMatch(row.descricao, itens) }));
       setProducts((current) => [...current, ...added]);
       setSelectedId(added[0]?.id ?? "");
       toast.success(`${added.length} produto(s) importado(s) para consulta.`);
@@ -145,6 +160,16 @@ function ConsultaPrecosPage() {
       setProducts((current) => current.map((item) => item.id === product.id ? { ...item, search: { loading: false, results: [], error: message } } : item));
       toast.error(message);
     }
+  };
+
+  const searchAllProducts = async () => {
+    if (!products.length) return;
+    toast.info(`Iniciando pesquisa de ${products.length} produto(s) no Mercado Livre.`);
+    // Limita a concorrência para evitar bloqueio/rate limit da API pública.
+    for (let index = 0; index < products.length; index += 3) {
+      await Promise.all(products.slice(index, index + 3).map((product) => searchMercadoLivre(product)));
+    }
+    toast.success("Pesquisa em lote concluída. Revise as especificações antes de comparar os preços.");
   };
 
   const removeProduct = (id: string) => {
@@ -203,12 +228,14 @@ function ConsultaPrecosPage() {
         <div className="grid gap-5 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,2fr)]">
           <Card className="h-fit">
             <CardContent className="space-y-3 p-4">
-              <div className="flex items-center justify-between"><h2 className="font-semibold">Produtos ({products.length})</h2><Button size="sm" variant="ghost" onClick={() => { setProducts([]); setSelectedId(""); }}>Limpar lista</Button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Produtos ({products.length})</h2><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => void searchAllProducts()} disabled={products.some((p) => p.search?.loading)}>Pesquisar todos</Button><Button size="sm" variant="ghost" onClick={() => { setProducts([]); setSelectedId(""); }}>Limpar lista</Button></div></div>
               <div className="max-h-[620px] space-y-2 overflow-y-auto">
                 {products.map((product) => (
                   <button key={product.id} type="button" onClick={() => setSelectedId(product.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${selected?.id === product.id ? "border-primary bg-primary/5" : "border-border hover:bg-accent"}`}>
                     <p className="line-clamp-3 text-sm font-medium">{product.descricao}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{product.quantidade} {product.unidade || "un."}</p>
+                    {product.produtoId && <p className="mt-1 text-xs text-emerald-700">Vinculado ao catálogo: {itens.find((item) => item.id === product.produtoId)?.nome ?? "Produto cadastrado"}</p>}
+                    {!product.produtoId && <p className="mt-1 text-xs text-amber-700">Sem vínculo no catálogo — conferir</p>}
                     {product.search && <p className="mt-1 text-xs text-muted-foreground">{product.search.loading ? "Pesquisando..." : `${product.search.results.length} oferta(s) encontradas`}</p>}
                     <span className="mt-2 inline-block text-xs text-destructive" onClick={(event) => { event.stopPropagation(); removeProduct(product.id); }}>Remover</span>
                   </button>
@@ -234,7 +261,7 @@ function ConsultaPrecosPage() {
                       <Globe className="mr-2 size-4" />Abrir pesquisa complementar
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">A busca automática gratuita desta primeira etapa consulta a API pública do Mercado Livre. A pesquisa complementar abre buscas direcionadas em outras lojas e no Google Shopping; esses sites não fornecem, em geral, uma API pública gratuita e irrestrita para capturar preços automaticamente. Nenhuma oferta é certificada como produto exato: confira marca, modelo, medidas, embalagem e CA antes de usar o preço.</p>
+                  <p className="text-xs text-muted-foreground">A pesquisa em lote consulta a API pública do Mercado Livre para todos os itens. A correspondência com o catálogo é apenas uma sugestão automática por texto e só é vinculada quando a similaridade é alta e não há empate. A busca automática gratuita desta primeira etapa consulta a API pública do Mercado Livre. A pesquisa complementar abre buscas direcionadas em outras lojas e no Google Shopping; esses sites não fornecem, em geral, uma API pública gratuita e irrestrita para capturar preços automaticamente. Nenhuma oferta é certificada como produto exato: confira marca, modelo, medidas, embalagem e CA antes de usar o preço.</p>
                 </CardContent>
               </Card>
 
