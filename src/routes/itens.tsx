@@ -50,7 +50,7 @@ export const Route = createFileRoute("/itens")({
   component: ItensPage,
 });
 
-const vazio = { nome: "", descricao: "", preco: "", imagem: "", ncm: "" };
+const vazio = { nome: "", descricao: "", preco: "", imagem: "", ncm: "", ca: "", productUrl: "" };
 
 function ItensPage() {
   const { itens, saveItem, removeItem } = useStore();
@@ -59,7 +59,7 @@ function ItensPage() {
   const [form, setForm] = useState(vazio);
   const [toDelete, setToDelete] = useState<Item | null>(null);
   const [busca, setBusca] = useState("");
-  const itensFiltrados = itens.filter((i) => [i.nome, i.descricao, i.ncm].some((v) => v.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))));
+  const itensFiltrados = itens.filter((i) => [i.nome, i.descricao, i.ncm, i.ca, i.productUrl].some((v) => v.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"))));
 
   const abrirNovo = () => {
     setEditing(null);
@@ -72,7 +72,7 @@ function ItensPage() {
 
   const abrirEdicao = (i: Item) => {
     setEditing(i);
-    setForm({ nome: i.nome, descricao: i.descricao, preco: String(i.preco), imagem: i.imagem, ncm: i.ncm });
+    setForm({ nome: i.nome, descricao: i.descricao, preco: String(i.preco), imagem: i.imagem, ncm: i.ncm, ca: i.ca ?? "", productUrl: i.productUrl ?? "" });
     resultadosRef.current = [];
     idxRef.current = 0;
     termoRef.current = "";
@@ -167,6 +167,8 @@ function ItensPage() {
         descricao: form.descricao,
         imagem: form.imagem,
         ncm: form.ncm,
+        ca: form.ca,
+        productUrl: form.productUrl,
         preco,
         id: editing?.id,
       });
@@ -205,7 +207,7 @@ function ItensPage() {
       {itens.length > 0 && (
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, descrição ou NCM..." className="pl-9 pr-9" aria-label="Buscar produtos" />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, descrição, NCM, CA ou link..." className="pl-9 pr-9" aria-label="Buscar produtos" />
           {busca && <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 size-8 -translate-y-1/2" onClick={() => setBusca("")}><X className="size-4" /><span className="sr-only">Limpar busca</span></Button>}
         </div>
       )}
@@ -233,6 +235,7 @@ function ItensPage() {
                   </span>
                 </div>
                 <p className="line-clamp-3 text-sm text-muted-foreground">{i.descricao}</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">{i.ncm && <span>NCM: {i.ncm}</span>}{i.ca && <span>CA: {i.ca}</span>}{i.productUrl && <a href={i.productUrl} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">Ver produto</a>}</div>
                 <div className="flex justify-end gap-1 pt-1">
                   <Button variant="ghost" size="icon" onClick={() => abrirEdicao(i)}>
                     <Pencil className="size-4" />
@@ -319,6 +322,14 @@ function ItensPage() {
                 inputMode="numeric"
                 placeholder="9401.31.00"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="item-ca">CA (Certificado de Aprovação)</Label>
+              <Input id="item-ca" maxLength={40} value={form.ca} onChange={(e) => setForm({ ...form, ca: e.target.value })} placeholder="Número do CA, se aplicável" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="item-link">Link do produto / página do fabricante</Label>
+              <Input id="item-link" type="url" maxLength={1000} value={form.productUrl} onChange={(e) => setForm({ ...form, productUrl: e.target.value })} placeholder="https://..." />
             </div>
             <div className="space-y-2">
               <Label htmlFor="item-desc">Descrição detalhada</Label>
