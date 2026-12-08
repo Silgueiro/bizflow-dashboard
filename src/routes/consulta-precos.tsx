@@ -254,7 +254,7 @@ function ConsultaPrecosPage() {
                             <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${match.tone}`}>{match.label}</span>
                             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                               {offer.seller?.nickname && <span>Vendedor: {offer.seller.nickname}</span>}
-                              {offer.available_quantity != null && <span>Estoque informado: {offer.available_quantity}</span>}
+                              {offer.available_quantity != null && <span>Estoque aproximado: {offer.available_quantity}</span>}
                               {offer.shipping?.free_shipping && <span>Frete grátis anunciado</span>}
                             </div>
                           </div>
