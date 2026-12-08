@@ -52,28 +52,63 @@ const webSearches = (query: string) => {
   ];
 };
 
-function matchLabel(query: string, title: string) {
+type ProductIdentifiers = { ca: string; ncm: string; brand: string };
+
+function extractIdentifiers(value: string, caField = "", ncmField = ""): ProductIdentifiers {
+  const ca = String(caField || value.match(/\\b(?:c\\.?a\\.?)\\s*[:#-]?\\s*(\\d{3,})\\b/i)?.[1] || "").replace(/\\D/g, "");
+  const ncm = String(ncmField || value.match(/\\bncm\\s*[:#-]?\\s*([\\d.\\s-]{8,})/i)?.[1] || "").replace(/\\D/g, "").slice(0, 8);
+  const brandMatch = value.match(/\\b(?:marca|fabricante)\\s*[:#-]\\s*([^,;|\\n]+)/i);
+  const brand = normalize(brandMatch?.[1] || "");
+  return { ca, ncm, brand };
+}
+
+function compareIdentifiers(expected: ProductIdentifiers, candidateText: string, candidateCa = "", candidateNcm = "") {
+  const actual = extractIdentifiers(candidateText, candidateCa, candidateNcm);
+  const checks: string[] = [];
+  if (expected.ca) {
+    if (actual.ca !== expected.ca) return { compatible: false, status: "CA divergente ou não identificado", checks };
+    checks.push("CA confirmado");
+  }
+  if (expected.ncm) {
+    if (actual.ncm !== expected.ncm) return { compatible: false, status: "NCM divergente ou não identificado", checks };
+    checks.push("NCM confirmado");
+  }
+  if (expected.brand) {
+    if (!actual.brand || actual.brand !== expected.brand) return { compatible: false, status: "Marca divergente ou não identificada", checks };
+    checks.push("Marca confirmada");
+  }
+  return { compatible: true, status: checks.length ? checks.join(" · ") : "Identificadores não informados — conferir", checks };
+}
+
+function matchLabel(query: string, title: string, attributes: { name?: string; value_name?: string }[] = []) {
+  const attributeText = attributes.map((attribute) => `${attribute.name ?? ""}: ${attribute.value_name ?? ""}`).join(" ");
+  const identifiers = extractIdentifiers(query);
+  const compatibility = compareIdentifiers(identifiers, `${title} ${attributeText}`);
+  if (!compatibility.compatible) return { label: compatibility.status, tone: "text-destructive bg-destructive/10" };
   const a = normalize(query);
   const b = normalize(title);
-  if (a === b || b.includes(a)) return { label: "Texto muito próximo", tone: "text-emerald-700 bg-emerald-500/10" };
-  const tokens = a.split(" ").filter((word) => word.length > 2);
+  if ((a === b || b.includes(a)) && compatibility.checks.length) return { label: `Identificadores conferidos · ${compatibility.checks.join(" · ")}`, tone: "text-emerald-700 bg-emerald-500/10" };
+  const tokens = a.split(" ").filter((word) => word.length > 2 && !/^\\d+$/.test(word));
   const matched = tokens.filter((word) => b.includes(word)).length;
   const ratio = tokens.length ? matched / tokens.length : 0;
-  if (ratio >= 0.75) return { label: "Possível compatibilidade", tone: "text-amber-700 bg-amber-500/10" };
-  return { label: "Revisar especificações", tone: "text-muted-foreground bg-muted" };
+  if (ratio >= 0.75 && compatibility.checks.length) return { label: `Possível compatibilidade · ${compatibility.checks.join(" · ")}`, tone: "text-amber-700 bg-amber-500/10" };
+  return { label: "Revisar marca e especificações", tone: "text-muted-foreground bg-muted" };
 }
 
 function findCatalogMatch(description: string, catalog: ReturnType<typeof useStore>["itens"]) {
-  const tokens = new Set(normalize(description).split(" ").filter((word) => word.length >= 3));
+  const expected = extractIdentifiers(description);
+  const tokens = new Set(normalize(description).split(" ").filter((word) => word.length >= 3 && !/^\\d+$/.test(word)));
   if (!tokens.size) return "";
   const ranked = catalog.map((item) => {
-    const text = normalize([item.nome, item.descricao, item.ca, item.ncm].filter(Boolean).join(" "));
-    const itemTokens = new Set(text.split(" ").filter((word) => word.length >= 3));
+    // Ordem obrigatória: CA, depois NCM, depois marca. Qualquer divergência bloqueia o vínculo automático.
+    const identifiers = compareIdentifiers(expected, `${item.nome} ${item.descricao}`, item.ca, item.ncm);
+    if (!identifiers.compatible) return { id: item.id, score: -1 };
+    const text = normalize([item.nome, item.descricao].filter(Boolean).join(" "));
+    const itemTokens = new Set(text.split(" ").filter((word) => word.length >= 3 && !/^\\d+$/.test(word)));
     const overlap = [...tokens].filter((word) => itemTokens.has(word)).length;
     const exact = normalize(item.nome) === normalize(description);
     return { id: item.id, score: exact ? 1000 : overlap / tokens.size };
-  }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
-  // Vincula automaticamente somente correspondência inequívoca e forte.
+  }).filter((entry) => entry.score >= 0).sort((a, b) => b.score - a.score);
   if (!ranked.length || (ranked.length > 1 && ranked[0].score === ranked[1].score)) return "";
   return ranked[0].score >= 0.8 ? ranked[0].id : "";
 }
@@ -271,7 +306,7 @@ function ConsultaPrecosPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between"><h3 className="font-semibold">Ofertas do Mercado Livre</h3><span className="text-xs text-muted-foreground">{selected.search.results.length} resultado(s) · menor preço primeiro</span></div>
                   {selected.search.results.length ? selected.search.results.map((offer) => {
-                    const match = matchLabel(selected.descricao, offer.title);
+                    const match = matchLabel(selected.descricao, offer.title, offer.attributes);
                     return (
                       <Card key={offer.id}>
                         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row">
