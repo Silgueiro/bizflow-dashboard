@@ -291,10 +291,16 @@ export async function readContactsFile(file: File): Promise<ImportedContact[]> {
       const state = find([/^uf$|estado/]);
       const segment = find([/segmento|institui[cç][aã]o tipo/]);
       const frequent = find([/costuma enviar|cota[cç][oõ]es recorrentes|frequente/]);
+      const origin = find([/^origem$|fonte|processo/]);
+      const observation = find([/observa[cç][aã]o|detalhes|coment[aá]rio/]);
+      const radarFormat = /novo contato/i.test(sheetName);
       for (const row of matrix.slice(headerIndex + 1)) {
         const organizationName = clean(row[org >= 0 ? org : 0]);
         if (!organizationName) continue;
-        results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]) || sheetName.toUpperCase(), frequentlyQuotes: /^(sim|s|true|1|x|yes)$/i.test(clean(row[frequent])), notes: "Importado de planilha" });
+        const institution = organizationName.toLocaleUpperCase("pt-BR");
+        const inferredSegment = /SESI/.test(institution) ? "SESI" : /SENAI/.test(institution) ? "SENAI" : /SESC/.test(institution) ? "SESC" : /SENAC/.test(institution) ? "SENAC" : "";
+        const notes = [clean(row[origin]) ? "Origem: " + clean(row[origin]) : "", clean(row[observation])].filter(Boolean).join(" — ");
+        results.push({ organizationName, contactName: clean(row[person]), email: clean(row[email]), phone: clean(row[phone]), address: clean(row[address]), city: clean(row[city]), state: clean(row[state]) || "SP", segment: clean(row[segment]) || inferredSegment || sheetName.toUpperCase(), frequentlyQuotes: /^(sim|s|true|1|x|yes)$/i.test(clean(row[frequent])), notes: notes || (radarFormat ? "Importado do Monitor SESI Licitações" : "Importado de planilha") });
       }
       continue;
     }
