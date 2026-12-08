@@ -137,7 +137,7 @@ function ConsultaPrecosPage() {
       const response = await fetch(url, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error(`Mercado Livre respondeu com status ${response.status}.`);
       const data = await response.json() as { results?: MercadoLivreItem[] };
-      const results = (data.results ?? []).filter((item) => item.permalink && Number.isFinite(Number(item.price)));
+      const results = (data.results ?? []).filter((item) => item.permalink && Number.isFinite(Number(item.price))).sort((a, b) => Number(a.price) - Number(b.price));
       setProducts((current) => current.map((item) => item.id === product.id ? { ...item, search: { loading: false, results } } : item));
       if (!results.length) toast.info("Nenhum resultado retornado. Use a pesquisa complementar nas lojas.");
     } catch (error) {
@@ -230,7 +230,7 @@ function ConsultaPrecosPage() {
 
               {selected.search && !selected.search.loading && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between"><h3 className="font-semibold">Ofertas do Mercado Livre</h3><span className="text-xs text-muted-foreground">{selected.search.results.length} resultado(s)</span></div>
+                  <div className="flex items-center justify-between"><h3 className="font-semibold">Ofertas do Mercado Livre</h3><span className="text-xs text-muted-foreground">{selected.search.results.length} resultado(s) · menor preço primeiro</span></div>
                   {selected.search.results.length ? selected.search.results.map((offer) => {
                     const match = matchLabel(selected.descricao, offer.title);
                     return (
@@ -247,7 +247,7 @@ function ConsultaPrecosPage() {
                             </div>
                           </div>
                           <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
-                            <p className="text-lg font-bold">{brl(Number(offer.price))}</p>
+                            <div className="text-right"><p className="text-lg font-bold">{brl(Number(offer.price))}</p><p className="text-[11px] text-muted-foreground">frete não incluído</p></div>
                             <a href={offer.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center text-sm font-medium text-primary hover:underline">Ver produto <ExternalLink className="ml-1 size-3.5" /></a>
                           </div>
                         </CardContent>
