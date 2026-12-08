@@ -123,7 +123,7 @@ function ContatosPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importFile} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}><Upload className="mr-2 size-4" />{importing ? "Importando..." : "Importar Excel"}</Button>
+          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}><Upload className="mr-2 size-4" />{importing ? "Importando..." : "Importar Radar / Excel"}</Button>
           <Button variant="outline" onClick={() => downloadContactsSpreadsheet(contatos)} disabled={!contatos.length}><Download className="mr-2 size-4" />Exportar Excel</Button>
           <Button onClick={openNew}><Plus className="mr-2 size-4" />Novo contato</Button>
         </div>
