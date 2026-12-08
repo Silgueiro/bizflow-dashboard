@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Package, FileText, Receipt, Building2, LogOut, ContactRound } from "lucide-react";
+import { LayoutDashboard, Users, Package, FileText, Receipt, Building2, LogOut, ContactRound, PackageSearch } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -22,6 +22,7 @@ const items: { title: string; url: string; icon: typeof Users; exact?: boolean }
   { title: "Clientes", url: "/clientes", icon: Users },
   { title: "Contatos comerciais", url: "/contatos", icon: ContactRound },
   { title: "Itens / Produtos", url: "/itens", icon: Package },
+  { title: "Consulta de Preços", url: "/consulta-precos", icon: PackageSearch },
   { title: "Orçamentos", url: "/orcamentos", icon: FileText },
   { title: "Minha Empresa", url: "/configuracoes", icon: Building2 },
 ];
