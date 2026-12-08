@@ -88,6 +88,7 @@ function compareOffer(product: RequestProduct, offer: MercadoLivreItem) {
 const webSearches = (query: string) => {
   const q = encodeURIComponent(query);
   return [
+    { name: "Mercado Livre", url: `https://lista.mercadolivre.com.br/${q}` },
     { name: "Google Shopping", url: `https://www.google.com/search?tbm=shop&q=${q}` },
     { name: "Shopee", url: `https://shopee.com.br/search?keyword=${q}` },
     { name: "Joli", url: `https://www.google.com/search?q=site%3Ajoli.com.br+${q}` },
@@ -171,7 +172,19 @@ function ConsultaPrecosPage() {
       const query = [ids.ca ? `CA ${ids.ca}` : "", ids.ncm ? `NCM ${ids.ncm}` : "", ids.marca, product.descricao].filter(Boolean).join(" ");
       const url = `https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(query)}&limit=30`;
       const response = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error(`Mercado Livre respondeu com status ${response.status}.`);
+      if (!response.ok) {
+        let detail = "";
+        try {
+          const body = await response.json() as { message?: string; error?: string; code?: string };
+          detail = [body.message, body.error, body.code].filter(Boolean).join(" · ");
+        } catch {
+          // Algumas respostas de bloqueio não retornam JSON legível.
+        }
+        const reason = response.status === 403
+          ? "A API bloqueou esta consulta (403 Forbidden). Isso não significa que não existam ofertas; o acesso ao endpoint foi recusado."
+          : `A API respondeu com HTTP ${response.status}.`;
+        throw new Error([reason, detail].filter(Boolean).join(" "));
+      }
       const data = await response.json() as { results?: MercadoLivreItem[] };
       const results = (data.results ?? []).filter((item) => item.permalink && Number.isFinite(Number(item.price))).sort((a, b) => {
         const rank = compareOffer(product, b).priority - compareOffer(product, a).priority;
@@ -277,7 +290,13 @@ function ConsultaPrecosPage() {
                 </CardContent>
               </Card>
 
-              {selected.search?.error && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{selected.search.error}</p>}
+              {selected.search?.error && (
+                <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                  <p className="text-destructive">{selected.search.error}</p>
+                  <p className="text-muted-foreground">Use a busca direta no site do Mercado Livre enquanto o acesso à API não é restabelecido. O BizFlow não vai registrar uma consulta bloqueada como se tivesse encontrado zero ofertas.</p>
+                  <a href={`https://lista.mercadolivre.com.br/${encodeURIComponent([getIdentifiers(selected).ca ? `CA ${getIdentifiers(selected).ca}` : "", getIdentifiers(selected).ncm ? `NCM ${getIdentifiers(selected).ncm}` : "", getIdentifiers(selected).marca, selected.descricao].filter(Boolean).join(" "))}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 font-medium text-primary hover:underline">Pesquisar este produto no Mercado Livre <ExternalLink className="size-3.5" /></a>
+                </div>
+              )}
 
               {selected.search && !selected.search.loading && (
                 <div className="space-y-3">
